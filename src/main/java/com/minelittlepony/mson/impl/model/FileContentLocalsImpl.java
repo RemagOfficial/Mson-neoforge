@@ -1,6 +1,6 @@
 package com.minelittlepony.mson.impl.model;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.minelittlepony.mson.api.Incomplete;
 import com.minelittlepony.mson.api.ModelContext;
@@ -21,26 +21,26 @@ public interface FileContentLocalsImpl extends FileContent.Locals {
     }
 
     @Override
-    default Locals extendWith(Identifier modelId, Optional<LocalBlock> locals, Optional<Texture> texture) {
+    default Locals extendWith(ResourceLocation modelId, Optional<LocalBlock> locals, Optional<Texture> texture) {
         return union(modelId, this, locals, texture);
     }
 
-    static FileContent.Locals union(Identifier id, FileContent.Locals parent, Optional<LocalBlock> locals) {
+    static FileContent.Locals union(ResourceLocation id, FileContent.Locals parent, Optional<LocalBlock> locals) {
         return new Union(id, parent, locals, Optional.empty());
     }
 
-    static FileContent.Locals union(Identifier id, FileContent.Locals parent, Optional<LocalBlock> locals, Optional<Texture> texture) {
+    static FileContent.Locals union(ResourceLocation id, FileContent.Locals parent, Optional<LocalBlock> locals, Optional<Texture> texture) {
         return new Union(id, parent, locals, texture);
     }
 
     class Union implements FileContentLocalsImpl {
-        private final Identifier id;
+        private final ResourceLocation id;
         private final FileContent.Locals parent;
 
         private final Optional<LocalBlock> locals;
         private final Optional<Texture> texture;
 
-        Union(Identifier id, FileContent.Locals parent, Optional<LocalBlock> locals, Optional<Texture> texture) {
+        Union(ResourceLocation id, FileContent.Locals parent, Optional<LocalBlock> locals, Optional<Texture> texture) {
             this.id = id;
             this.locals = locals;
             this.texture = texture;
@@ -48,7 +48,7 @@ public interface FileContentLocalsImpl extends FileContent.Locals {
         }
 
         @Override
-        public Identifier getModelId() {
+        public ResourceLocation getModelId() {
             return id;
         }
 

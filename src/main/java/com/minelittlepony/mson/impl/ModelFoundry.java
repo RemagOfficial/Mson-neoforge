@@ -1,9 +1,9 @@
 package com.minelittlepony.mson.impl;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -27,7 +27,7 @@ class ModelFoundry implements ModelLoader {
 
     private final AtomicReference<LoadWorker<FileContent<?>>> worker = new AtomicReference<>(LoadWorker.sync());
 
-    private final Map<Identifier, CompletableFuture<FileContent<?>>> loadedFiles = new HashMap<>();
+    private final Map<ResourceLocation, CompletableFuture<FileContent<?>>> loadedFiles = new HashMap<>();
 
     private final MsonImpl mson;
 
@@ -39,15 +39,15 @@ class ModelFoundry implements ModelLoader {
 
     @Override
     public ResourceManager getResourceManager() {
-        return MinecraftClient.getInstance().getResourceManager();
+        return Minecraft.getInstance().getResourceManager();
     }
 
     CompletableFuture<Void> load() {
         Set<String> extensions = mson.handlersByExtension.keySet();
-        getResourceManager().findResources("models/entity", id -> {
+        getResourceManager().listResources("models/entity", id -> {
             String path = id.getPath();
             return extensions.stream().anyMatch(extension -> path.endsWith("." + extension));
-        }).entrySet().stream().map(this::loadModel);
+        }).entrySet().forEach(this::loadModel);
 
         return CompletableFuture.allOf(loadedFiles.values().stream().toArray(CompletableFuture[]::new));
     }
@@ -63,7 +63,7 @@ class ModelFoundry implements ModelLoader {
 
     public Optional<FileContent<?>> getOrLoadModelData(ModelKey<?> key) throws InterruptedException, ExecutionException, FutureAwaitException {
         return getModelData(key).or((FutureSupplier<Optional<FileContent<?>>>)(() -> {
-            return Optional.ofNullable(loadModel(key.getId(), mson.getDefaultFormatHandler()).get());
+            return Optional.ofNullable(loadModel(key.getId(), (ModelFormat<?>)mson.getDefaultFormatHandler()).get());
         })).filter(m -> m != FileContent.empty());
     }
 
@@ -78,7 +78,7 @@ class ModelFoundry implements ModelLoader {
         }
     }
 
-    public CompletableFuture<FileContent<?>> loadModel(Identifier id, Identifier file, Resource resource) {
+    public CompletableFuture<FileContent<?>> loadModel(ResourceLocation id, ResourceLocation file, Resource resource) {
         synchronized (loadedFiles) {
             if (!loadedFiles.containsKey(id)) {
                 loadedFiles.put(id, getWorker().load(() -> {
@@ -95,7 +95,7 @@ class ModelFoundry implements ModelLoader {
         }
     }
 
-    public CompletableFuture<FileContent<?>> loadModel(Map.Entry<Identifier, Resource> entry) {
+    public CompletableFuture<FileContent<?>> loadModel(Map.Entry<ResourceLocation, Resource> entry) {
         String extension = Files.getFileExtension(entry.getKey().getPath());
         return loadModel(
                 entry.getKey().withPath(p -> p.replace("models/entity/", "").replace("." + extension, "")),
@@ -105,20 +105,20 @@ class ModelFoundry implements ModelLoader {
     }
 
     @Override
-    public CompletableFuture<FileContent<?>> loadModel(Identifier modelId, @Nullable ModelFormat<?> preferredFormat) {
+    public CompletableFuture<FileContent<?>> loadModel(ResourceLocation modelId, @Nullable ModelFormat<?> preferredFormat) {
         synchronized (loadedFiles) {
             if (loadedFiles.containsKey(modelId)) {
                 return loadedFiles.get(modelId);
             }
         }
-        Identifier file = Identifier.of(modelId.getNamespace(), "models/entity/" + modelId.getPath());
+        ResourceLocation file = ResourceLocation.fromNamespaceAndPath(modelId.getNamespace(), "models/entity/" + modelId.getPath());
 
-        Map<Identifier, Resource> resources = getResourceManager().findResources("models/entity", id -> {
+        Map<ResourceLocation, Resource> resources = getResourceManager().listResources("models/entity", id -> {
             return id.getNamespace().equals(file.getNamespace())
                     && PathUtil.removeExtension(id).contentEquals(PathUtil.removeExtension(file));
         });
         if (resources.size() > 1) {
-            MsonImpl.LOGGER.warn("Ambiguous reference: {} could refer to [{}]", file, String.join(",", resources.keySet().stream().map(Identifier::toString).toArray(String[]::new)));
+            MsonImpl.LOGGER.warn("Ambiguous reference: {} could refer to [{}]", file, String.join(",", resources.keySet().stream().map(ResourceLocation::toString).toArray(String[]::new)));
         }
         if (resources.isEmpty()) {
             synchronized (loadedFiles) {
@@ -126,9 +126,9 @@ class ModelFoundry implements ModelLoader {
                 return EMPTY_FILE;
             }
         }
-        Identifier first = resources.keySet().stream().sorted().toList().get(0);
+        ResourceLocation first = resources.keySet().stream().sorted().toList().get(0);
         if (preferredFormat != null) {
-            Identifier preferredFile = file.withPath(p -> p + "." + preferredFormat.getFileExtension());
+            ResourceLocation preferredFile = file.withPath(p -> p + "." + preferredFormat.getFileExtension());
             if (resources.containsKey(preferredFile)) {
                 return loadModel(modelId, preferredFile, resources.get(preferredFile));
             }

@@ -18,83 +18,83 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import net.minecraft.client.model.Dilation;
-import net.minecraft.client.model.ModelCuboidData;
-import net.minecraft.client.model.ModelData;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.model.ModelPartData;
-import net.minecraft.client.model.ModelTransform;
-import net.minecraft.client.model.TextureDimensions;
-import net.minecraft.client.model.TexturedModelData;
-import net.minecraft.client.util.math.Vector2f;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDefinition;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MaterialDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.model.geom.builders.UVPair;
 
-@Mixin(TexturedModelData.class)
+@Mixin(LayerDefinition.class)
 abstract class MixinTexturedModelData implements MsonImpl.KeyHolder, JsonBuffer.JsonConvertable {
     private Optional<ModelKey<?>> key = Optional.empty();
 
-    @Shadow private @Final ModelData data;
-    @Shadow private @Final TextureDimensions dimensions;
+    @Shadow private @Final MeshDefinition mesh;
+    @Shadow private @Final MaterialDefinition material;
 
     @Override
     public void setKey(ModelKey<?> key) {
         this.key = Optional.of(key);
     }
 
-    @Inject(method = "createModel", at = @At("HEAD"), cancellable = true)
-    public void createModel(CallbackInfoReturnable<ModelPart> info) {
+    @Inject(method = "bakeRoot", at = @At("HEAD"), cancellable = true)
+    public void bakeRoot(CallbackInfoReturnable<ModelPart> info) {
         key.flatMap(ModelKey::createTree).ifPresent(info::setReturnValue);
     }
 
     @Override
     public JsonElement toJson(JsonBuffer exporter) {
         return exporter.of(json -> {
-            exporter.object(json, "data", ((JsonObject)exporter.write(data)).get("children"));
+            exporter.object(json, "data", ((JsonObject)exporter.write(mesh)).get("children"));
             exporter.object(json, "texture", exporter.of(js -> {
-                js.addProperty("w", ((MixinTextureDimensions)dimensions).getWidth());
-                js.addProperty("h", ((MixinTextureDimensions)dimensions).getHeight());
+                js.addProperty("w", ((MixinTextureDimensions)(Object)material).getWidth());
+                js.addProperty("h", ((MixinTextureDimensions)(Object)material).getHeight());
             }));
         });
     }
 }
-@Mixin(ModelPartData.class)
+@Mixin(PartDefinition.class)
 abstract class MixinModelPartData implements JsonBuffer.JsonConvertable {
-    @Shadow private @Final List<ModelCuboidData> cuboidData;
-    @Shadow private @Final ModelTransform rotationData;
-    @Shadow private @Final Map<String, ModelPartData> children;
+    @Shadow private @Final List<CubeDefinition> cubes;
+    @Shadow private @Final PartPose partPose;
+    @Shadow private @Final Map<String, PartDefinition> children;
     @Override
     public JsonObject toJson(JsonBuffer exporter) {
         return exporter.of(json -> {
-            if (!cuboidData.isEmpty()) json.add("cubes", exporter.of(cuboidData.stream().map(exporter::write)));
+            if (!cubes.isEmpty()) json.add("cubes", exporter.of(cubes.stream().map(exporter::write)));
             if (!children.isEmpty()) json.add("children", exporter.of(js -> {
                 children.forEach((key, value) -> js.add(key, exporter.write(value)));
             }));
-            if (rotationData != ModelTransform.NONE) {
-                exporter.array(json, "pivot", rotationData.pivotX, rotationData.pivotY, rotationData.pivotZ);
-                exporter.array(json, "rotate", rotationData.pitch, rotationData.yaw, rotationData.roll);
+            if (partPose != PartPose.ZERO) {
+                exporter.array(json, "pivot", partPose.x, partPose.y, partPose.z);
+                exporter.array(json, "rotate", partPose.xRot, partPose.yRot, partPose.zRot);
             }
         });
     }
 }
-@Mixin(ModelCuboidData.class)
+@Mixin(CubeDefinition.class)
 abstract class MixinModelCuboidData implements JsonBuffer.JsonConvertable {
-    @Shadow private @Final Vector3f offset;
+    @Shadow private @Final Vector3f origin;
     @Shadow private @Final Vector3f dimensions;
-    @Shadow private @Final Dilation extraSize;
+    @Shadow private @Final CubeDeformation grow;
     @Shadow private @Final boolean mirror;
-    @Shadow private @Final Vector2f textureUV;
-    @Shadow private @Final Vector2f textureScale;
+    @Shadow private @Final UVPair texCoord;
+    @Shadow private @Final UVPair texScale;
     @Override
     public JsonObject toJson(JsonBuffer exporter) {
         return exporter.of(json -> {
-            exporter.array(json, "from", offset);
+            exporter.array(json, "from", origin);
             exporter.array(json, "size", dimensions);
-            exporter.array(json, "dilate", ((MixinDilation)extraSize).getX(), ((MixinDilation)extraSize).getY(), ((MixinDilation)extraSize).getZ());
+            exporter.array(json, "dilate", ((MixinDilation)(Object)grow).getX(), ((MixinDilation)(Object)grow).getY(), ((MixinDilation)(Object)grow).getZ());
             if (mirror) json.addProperty("mirror", mirror);
             exporter.object(json, "texture", exporter.of(js -> {
-                if (textureUV.getX() != 0) js.addProperty("u", textureUV.getX());
-                if (textureUV.getY() != 0) js.addProperty("v", textureUV.getY());
-                if (textureScale.getX() != 1) js.addProperty("su", textureScale.getX());
-                if (textureScale.getY() != 1) js.addProperty("sv", textureScale.getY());
+                if (texCoord.u() != 0) js.addProperty("u", texCoord.u());
+                if (texCoord.v() != 0) js.addProperty("v", texCoord.v());
+                if (texScale.u() != 1) js.addProperty("su", texScale.u());
+                if (texScale.v() != 1) js.addProperty("sv", texScale.v());
             }));
         });
     }

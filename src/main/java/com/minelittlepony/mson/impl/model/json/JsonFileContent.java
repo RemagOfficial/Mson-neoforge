@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json;
 
 import net.minecraft.client.model.Model;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.common.base.Strings;
 import com.google.gson.JsonElement;
@@ -46,12 +46,12 @@ public class JsonFileContent implements JsonContext {
 
     private final Optional<Traversable<String>> skeleton;
 
-    public JsonFileContent(ModelLoader loader, ModelFormat<JsonElement> format, Identifier id, JsonObject json) {
+    public JsonFileContent(ModelLoader loader, ModelFormat<JsonElement> format, ResourceLocation id, JsonObject json) {
         this.loader = loader;
         this.format = format;
         parent = JsonUtil.accept(json, "parent")
             .map(JsonElement::getAsString)
-            .map(Identifier::of)
+            .map(ResourceLocation::parse)
             .map(parentId -> loader.loadModel(parentId, format))
             .orElseGet(() -> CompletableFuture.completedFuture(EmptyFileContent.INSTANCE));
 
@@ -107,7 +107,7 @@ public class JsonFileContent implements JsonContext {
     }
 
     @Override
-    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement json, Identifier defaultAs) {
+    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement json, ResourceLocation defaultAs) {
         return format.loadComponent(name, json, defaultAs, this);
     }
 
@@ -120,11 +120,11 @@ public class JsonFileContent implements JsonContext {
     public CompletableFuture<FileContent<?>> resolve(JsonElement json) {
 
         if (json.isJsonPrimitive()) {
-            return loader.loadModel(Identifier.of(json.getAsString()), format);
+            return loader.loadModel(ResourceLocation.parse(json.getAsString()), format);
         }
 
-        Identifier id = getLocals().getModelId();
-        Identifier autoGen = id.withSuffixedPath("_dynamic");
+        ResourceLocation id = getLocals().getModelId();
+        ResourceLocation autoGen = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_dynamic");
 
         if (json.getAsJsonObject().has("data")) {
             throw new JsonParseException("Dynamic model files should not have a nested data block");
@@ -147,14 +147,14 @@ public class JsonFileContent implements JsonContext {
     }
 
     public static class RootVariables implements FileContentLocalsImpl {
-        private final Identifier id;
+        private final ResourceLocation id;
         private final CompletableFuture<FileContent.Locals> parent;
         private final CompletableFuture<Texture> texture;
         private final CompletableFuture<float[]> dilate;
 
         private final LocalBlock locals;
 
-        RootVariables(Identifier id, JsonObject json, CompletableFuture<FileContent.Locals> parent) {
+        RootVariables(ResourceLocation id, JsonObject json, CompletableFuture<FileContent.Locals> parent) {
             this.id = id;
             this.parent = parent;
             texture = JsonTexture.unlocalized(JsonUtil.accept(json, "texture"), parent.thenComposeAsync(Locals::getTexture));
@@ -165,7 +165,7 @@ public class JsonFileContent implements JsonContext {
         }
 
         @Override
-        public Identifier getModelId() {
+        public ResourceLocation getModelId() {
             return id;
         }
 

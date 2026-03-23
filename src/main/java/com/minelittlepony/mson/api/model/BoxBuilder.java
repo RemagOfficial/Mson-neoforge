@@ -1,13 +1,13 @@
 package com.minelittlepony.mson.api.model;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.model.ModelPart.*;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import com.minelittlepony.mson.api.ModelContext;
 import com.minelittlepony.mson.api.model.Face.Axis;
@@ -40,7 +40,7 @@ public final class BoxBuilder {
     }
 
     public BoxBuilder(ModelContext context) {
-        this.parent = context.<PartBuilder>getThis();
+        this.parent = context.getThis();
 
         dilate(context.getLocals().getDilation());
         tex(parent.texture);
@@ -96,12 +96,12 @@ public final class BoxBuilder {
     }
 
     public Vert vert(float x, float y, float z, int u, int v) {
-        return (Vert)new ModelPart.Vertex(x, y, z, u, v);
+        return new SimpleVert(new Vector3f(x, y, z), u, v);
     }
 
     public Vert vert(int[] parameters, float[][] positionMatrix) {
-        return (Vert)new ModelPart.Vertex(
-                positionMatrix[parameters[0]][0], positionMatrix[parameters[1]][1], positionMatrix[parameters[2]][2],
+        return new SimpleVert(new Vector3f(
+                positionMatrix[parameters[0]][0], positionMatrix[parameters[1]][1], positionMatrix[parameters[2]][2]),
                 parameters[3], parameters[4]
         );
     }
@@ -111,14 +111,15 @@ public final class BoxBuilder {
         return this;
     }
 
-    public Cuboid build() {
+    public ModelPart.Cube build() {
         if (quads.getId() == QuadsBuilder.CUBE) {
             return quads.getBoxParameters(this).build(parent, quads.getFaces(this));
         }
 
         BoxParameters pars = quads.getBoxParameters(this);
-        Cuboid box = pars.build(parent, quads.getFaces(this));
-        ((Cube)box).setSides(collectQuads(pars).stream().map(Quad::rect).toArray(Rect[]::new));
+        ModelPart.Cube box = pars.build(parent, quads.getFaces(this));
+        // Custom side replacement depends on ModelPart internal quad types that are currently inaccessible.
+        // Keep vanilla-built sides until the cube/rect bridge is fully ported.
         return box;
     }
 
@@ -129,9 +130,6 @@ public final class BoxBuilder {
     private List<Quad> collectQuads(BoxParameters pars) {
         List<Quad> quads = new ArrayList<>();
         this.quads.build(pars, this, new QuadsBuilder.QuadBuffer() {
-            private final ModelPart.Vertex emptyVertex = new ModelPart.Vertex(0, 0, 0, 0, 0);
-            private final ModelPart.Vertex[] defaultVertices = {emptyVertex, emptyVertex, emptyVertex, emptyVertex};
-
             @Override
             public boolean getDefaultMirror() {
                 return parameters.mirror[0];
@@ -139,16 +137,7 @@ public final class BoxBuilder {
 
             @Override
             public void quad(float u, float v, float w, float h, Direction direction, boolean mirror, boolean remap, @Nullable Quaternionf rotation, Vert... vertices) {
-                ModelPart.Vertex[] verts = new ModelPart.Vertex[vertices.length];
-                System.arraycopy(vertices, 0, verts, 0, vertices.length);
-
-                Rect rect = (Rect)new ModelPart.Quad(
-                        remap ? verts : defaultVertices,
-                        u,         v,
-                        u + w, v + h,
-                        parent.texture.width(), parent.texture.height(),
-                        mirror,
-                        direction);
+                Rect rect = new SimpleRect(new Vector3f(direction.getStepX(), direction.getStepY(), direction.getStepZ()), vertices);
                 if (!remap) {
                     rect.setVertices(mirror, vertices);
                 }
@@ -162,10 +151,75 @@ public final class BoxBuilder {
         return quads;
     }
 
-    public interface RenderLayerSetter {
-        Function<Identifier, RenderLayer> getRenderLayerFactory();
+    private record SimpleVert(Vector3f pos, float u, float v) implements Vert {
+        @Override
+        public Vector3f getPos() {
+            return pos;
+        }
 
-        void setRenderLayerFactory(Function<Identifier, RenderLayer> supplier);
+        @Override
+        public float getU() {
+            return u;
+        }
+
+        @Override
+        public float getV() {
+            return v;
+        }
+    }
+
+    private static final class SimpleRect implements Rect {
+        private final Vector3f normal;
+        private Vert[] vertices;
+
+        private SimpleRect(Vector3f normal, Vert... vertices) {
+            this.normal = normal;
+            this.vertices = vertices.clone();
+        }
+
+        @Override
+        public Vector3f getNormal() {
+            return normal;
+        }
+
+        @Override
+        public Vert getVertex(int index) {
+            return vertices[index];
+        }
+
+        @Override
+        public void setVertex(int index, Vert value) {
+            vertices[index] = value;
+        }
+
+        @Override
+        public Rect setVertices(boolean reflect, Vert... vertices) {
+            this.vertices = vertices.clone();
+            if (reflect) {
+                for (int i = 0, j = this.vertices.length - 1; i < j; i++, j--) {
+                    Vert v = this.vertices[i];
+                    this.vertices[i] = this.vertices[j];
+                    this.vertices[j] = v;
+                }
+            }
+            return this;
+        }
+
+        @Override
+        public int vertexCount() {
+            return vertices.length;
+        }
+
+        @Override
+        public Vert[] getVertices() {
+            return vertices.clone();
+        }
+    }
+
+    public interface RenderLayerSetter {
+        Function<ResourceLocation, RenderLayer> getRenderLayerFactory();
+
+        void setRenderLayerFactory(Function<ResourceLocation, RenderLayer> supplier);
     }
 
     public record Quad(Rect rect, Direction direction) {}

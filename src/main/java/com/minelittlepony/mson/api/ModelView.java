@@ -1,8 +1,8 @@
 package com.minelittlepony.mson.api;
 
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.ModelPart;
 
+import net.minecraft.client.model.geom.ModelPart;
 import org.jetbrains.annotations.Nullable;
 
 import com.minelittlepony.mson.api.model.Texture;
@@ -55,7 +55,7 @@ public interface ModelView {
      * Gets the named element and returns an instance of the requested type.
      *
      * @throws ClassCastException if the requested named element does not use the requested implementation.
-     * @throws InvalidInputException if the named element does not exist.
+     * @throws "InvalidInputException" if the named element does not exist.
      */
     <T> T findByName(String name);
 

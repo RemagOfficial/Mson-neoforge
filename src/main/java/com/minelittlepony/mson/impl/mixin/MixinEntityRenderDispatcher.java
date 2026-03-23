@@ -1,18 +1,15 @@
 package com.minelittlepony.mson.impl.mixin;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.client.render.entity.model.EntityModelLoader;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,64 +25,80 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.lang.reflect.Field;
 
 @Mixin(EntityRenderDispatcher.class)
 abstract class MixinEntityRenderDispatcher implements EntityRendererRegistry {
     @Shadow
     private Map<EntityType<?>, EntityRenderer<? extends Entity>> renderers;
-    private Map<Identifier, Map.Entry<Predicate<AbstractClientPlayerEntity>, PlayerEntityRenderer>> customModelRenderers;
-    @Shadow
-    private @Final EntityModelLoader modelLoader;
+    private Map<ResourceLocation, Map.Entry<Predicate<AbstractClientPlayer>, PlayerRenderer>> customModelRenderers;
+    private EntityRendererProvider.Context context;
 
-    @Inject(method = "reload(Lnet/minecraft/resource/ResourceManager;)V", at = @At("RETURN"))
+    @Inject(method = "onResourceManagerReload(Lnet/minecraft/server/packs/resources/ResourceManager;)V", at = @At("RETURN"))
     private void onRegisterRenderers(ResourceManager manager, CallbackInfo info) {
         MsonImpl.INSTANCE.getEntityRendererRegistry().player.publish(this);
         MsonImpl.INSTANCE.getEntityRendererRegistry().entity.publish(this);
     }
 
-    private EntityRendererFactory.Context createContext() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        EntityRenderDispatcher self = (EntityRenderDispatcher)(Object)this;
-        return new EntityRendererFactory.Context(self,
-                mc.getItemRenderer(),
-                mc.getBlockRenderManager(),
-                mc.getEntityRenderDispatcher().getHeldItemRenderer(), mc.getResourceManager(),
-                modelLoader,
-                mc.textRenderer
-        );
+    private EntityRendererProvider.Context createContext() {
+        if (context != null) {
+            return context;
+        }
+
+        Class<?> type = this.getClass();
+        while (type != null) {
+            for (Field field : type.getDeclaredFields()) {
+                if (EntityRendererProvider.Context.class.isAssignableFrom(field.getType())) {
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(this);
+                        if (value instanceof EntityRendererProvider.Context found) {
+                            context = found;
+                            return found;
+                        }
+                    } catch (IllegalAccessException ignored) {
+                        // Continue searching other fields/classes.
+                    }
+                }
+            }
+            type = type.getSuperclass();
+        }
+
+        throw new IllegalStateException("Unable to locate EntityRendererProvider.Context in EntityRenderDispatcher");
     }
 
     @Override
-    public <R extends PlayerEntityRenderer> void registerPlayerRenderer(Identifier id, Predicate<AbstractClientPlayerEntity> playerPredicate, Function<EntityRendererFactory.Context, R> constructor) {
+    public <T extends PlayerRenderer> void registerPlayerRenderer(ResourceLocation skinType, Predicate<AbstractClientPlayer> playerPredicate, Function<EntityRendererProvider.Context, T> constructor) {
         try {
             if (customModelRenderers == null) {
                 customModelRenderers = new HashMap<>();
             }
-            customModelRenderers.put(id, Map.entry(playerPredicate, constructor.apply(createContext())));
+            customModelRenderers.put(skinType, Map.entry(playerPredicate, constructor.apply(createContext())));
         } catch (Exception e) {
-            MsonImpl.LOGGER.error("Error whilst updating adding player renderer with id " + id + ": " + e.getMessage(), e);
+            MsonImpl.LOGGER.error("Error whilst updating adding player renderer with id " + skinType + ": " + e.getMessage(), e);
         }
     }
 
     @Override
-    public <T extends Entity, R extends EntityRenderer<?>> void registerEntityRenderer(EntityType<T> type, Function<EntityRendererFactory.Context, R> constructor) {
+    public <T extends Entity, R extends EntityRenderer<?>> void registerEntityRenderer(EntityType<T> type, Function<EntityRendererProvider.Context, R> constructor) {
         try {
             if (renderers instanceof ImmutableMap) {
                 renderers = new HashMap<>(renderers);
             }
-            renderers.put(type, constructor.apply(createContext()));
+            EntityRenderer<?> renderer = constructor.apply(createContext());
+            renderers.put(type, renderer);
         } catch (Exception e) {
-            MsonImpl.LOGGER.error("Error whilst updating entity renderer " + EntityType.getId(type) + ": " + e.getMessage(), e);
+            MsonImpl.LOGGER.error("Error whilst updating entity renderer " + EntityType.getKey(type) + ": " + e.getMessage(), e);
         }
     }
 
     @Inject(
-            method = "getRenderer(Lnet/minecraft/entity/Entity;)Lnet/minecraft/client/render/entity/EntityRenderer;",
+            method = "getRenderer(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/client/renderer/entity/EntityRenderer;",
             at = @At("HEAD"),
             cancellable = true
     )
     private void onGetRenderer(Entity entity, CallbackInfoReturnable<EntityRenderer<?>> info) {
-        if (entity instanceof AbstractClientPlayerEntity player) {
+        if (entity instanceof AbstractClientPlayer player && customModelRenderers != null) {
             customModelRenderers.values().stream()
                 .filter(entry -> entry.getKey().test(player))
                 .findFirst()

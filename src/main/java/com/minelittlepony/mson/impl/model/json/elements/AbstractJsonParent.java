@@ -1,8 +1,7 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.realms.util.JsonUtils;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -27,7 +26,7 @@ import java.util.Set;
  * @author Sollace
  */
 public abstract class AbstractJsonParent implements ModelComponent<ModelPart> {
-    public static final Identifier ID = MsonImpl.id("compound");
+    public static final ResourceLocation ID = MsonImpl.id("compound");
     private static final float RADS_DEGS_FACTOR = (float)Math.PI / 180F;
 
     /**
@@ -75,7 +74,7 @@ public abstract class AbstractJsonParent implements ModelComponent<ModelPart> {
 
         rotate = Local.array(json, "rotate", 3, context.getLocals().getModelId());
         JsonUtil.acceptBooleans(json, "mirror", mirror);
-        visible = JsonUtils.getBooleanOr("visible", json, true);
+        visible = getBooleanOr(json, "visible", true);
         texture = JsonTexture.incomplete(JsonUtil.accept(json, "texture"));
         this.name = JsonUtil.accept(json, "name").map(JsonElement::getAsString).map(n -> {
             context.addNamedComponent(n, this);
@@ -131,7 +130,7 @@ public abstract class AbstractJsonParent implements ModelComponent<ModelPart> {
         }
 
         @Override
-        public Identifier getModelId() {
+        public ResourceLocation getModelId() {
             return parent.getModelId();
         }
 
@@ -160,5 +159,13 @@ public abstract class AbstractJsonParent implements ModelComponent<ModelPart> {
         public Set<String> keys() {
             return parent.keys();
         }
+    }
+
+    private static boolean getBooleanOr(JsonObject json, String key, boolean def) {
+        JsonElement el = json.get(key);
+        if (el != null && el.isJsonPrimitive() && !el.isJsonNull()) {
+            return el.getAsBoolean();
+        }
+        return def;
     }
 }

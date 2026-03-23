@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart.Cube;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -23,9 +23,9 @@ import com.minelittlepony.mson.util.JsonUtil;
  *
  * @author Sollace
  */
-public class JsonPlane implements ModelComponent<Cuboid> {
+public class JsonPlane implements ModelComponent<Cube> {
 
-    public static final Identifier ID = MsonImpl.id("plane");
+    public static final ResourceLocation ID = MsonImpl.id("plane");
 
     /**
      * The 3D position where this plane will appear.
@@ -75,7 +75,7 @@ public class JsonPlane implements ModelComponent<Cuboid> {
     }
 
     @Override
-    public Cuboid export(ModelContext context) {
+    public Cube export(ModelContext context) {
         return new BoxBuilder(context)
             .tex(texture.complete(context))
             .mirror(face.getAxis(), mirror)

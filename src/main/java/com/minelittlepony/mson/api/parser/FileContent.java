@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.api.parser;
 
 import net.minecraft.client.model.Model;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.minelittlepony.mson.api.CommonLocals;
 import com.minelittlepony.mson.api.Incomplete;
@@ -43,8 +43,8 @@ public interface FileContent<Data> {
      * If a model has a name, it's recommended that they call this method to ensure they are
      * available to downstream consumers.
      *
-     * @param The name of the component to make available
-     * @param The component instance (often this)
+     * @param "The name of the component to make available"
+     * @param "The component instance (often this)"
      */
     <T> void addNamedComponent(String name, ModelComponent<T> component);
 
@@ -54,7 +54,7 @@ public interface FileContent<Data> {
      * @param data The data fragment to parse
      * @param defaultAs The default type to assume when the supplied data cannot be used to infer a correct type.
      */
-    default <T> Optional<ModelComponent<T>> loadComponent(Data data, Identifier defaultAs) {
+    default <T> Optional<ModelComponent<T>> loadComponent(Data data, ResourceLocation defaultAs) {
         return loadComponent("", data, defaultAs);
     }
 
@@ -62,10 +62,10 @@ public interface FileContent<Data> {
      * Loads a component from a data fragment.
      *
      * @param name The name to assign to the loaded component.
-     * @param json The json element to parse
+     * @param "json" The json element to parse
      * @param defaultAs The default type to assume when the supplied json structure does not define one.
      */
-    default <T> Optional<ModelComponent<T>> loadComponent(String name, Data data, Identifier defaultAs) {
+    default <T> Optional<ModelComponent<T>> loadComponent(String name, Data data, ResourceLocation defaultAs) {
         return getFormat().loadComponent(name, data, defaultAs, this);
     }
 
@@ -156,6 +156,6 @@ public interface FileContent<Data> {
          */
         ModelContext.Locals bake();
 
-        Locals extendWith(Identifier modelId, Optional<LocalBlock> block, Optional<Texture> texture);
+        Locals extendWith(ResourceLocation modelId, Optional<LocalBlock> block, Optional<Texture> texture);
     }
 }

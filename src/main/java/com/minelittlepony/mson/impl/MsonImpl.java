@@ -1,14 +1,12 @@
 package com.minelittlepony.mson.impl;
 
-import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.model.TexturedModelData;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.profiler.Profiler;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.ProfilerFiller;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -19,8 +17,6 @@ import com.minelittlepony.mson.api.ModelContext;
 import com.minelittlepony.mson.api.ModelKey;
 import com.minelittlepony.mson.api.MsonModel;
 import com.minelittlepony.mson.api.exception.FutureAwaitException;
-import com.minelittlepony.mson.api.model.traversal.PartSkeleton;
-import com.minelittlepony.mson.api.model.traversal.SkeletonisedModel;
 import com.minelittlepony.mson.api.parser.ModelFormat;
 import com.minelittlepony.mson.api.parser.FileContent;
 import com.minelittlepony.mson.api.Mson;
@@ -41,42 +37,43 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
-public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
+public class MsonImpl implements Mson, PreparableReloadListener {
     public static final Logger LOGGER = LogManager.getLogger("Mson");
     public static final MsonImpl INSTANCE = new MsonImpl();
 
-    private static final Identifier ID = id("models");
-
-    public static Identifier id(String name) {
-        return Identifier.of("mson", name);
+    public static ResourceLocation id(String name) {
+        return ResourceLocation.fromNamespaceAndPath("mson", name);
     }
 
     private final PendingEntityRendererRegistry renderers = new PendingEntityRendererRegistry();
 
-    private final Map<Identifier, Key<?>> registeredModels = new HashMap<>();
+    private final Map<ResourceLocation, Key<?>> registeredModels = new HashMap<>();
 
-    final Map<Identifier, ModelFormat<?>> formatHandlers = new HashMap<>();
+    final Map<ResourceLocation, ModelFormat<?>> formatHandlers = new HashMap<>();
     final Map<String, Set<ModelFormat<?>>> handlersByExtension = new HashMap<>();
 
     private final AtomicReference<ModelFoundry> foundry = new AtomicReference<>(new ModelFoundry(this));
 
-    private final Set<Identifier> vanillaModels = new HashSet<>();
+    private final Set<ResourceLocation> vanillaModels = new HashSet<>();
 
     private MsonImpl() {
-        registerModelFormatHandler(ModelFormat.MSON, MsonModelFormat.INSTANCE);
-        registerModelFormatHandler(ModelFormat.BBMODEL, BBModelFormat.INSTANCE);
+        registerModelFormatHandler(id("json"), MsonModelFormat.INSTANCE);
+        registerModelFormatHandler(ResourceLocation.fromNamespaceAndPath("blockbench", "bbmodel"), BBModelFormat.INSTANCE);
     }
 
     public Stream<ModelFormat<?>> getHandlers(String extension) {
         return handlersByExtension.getOrDefault(extension, Set.of()).stream();
     }
 
-    public void registerVanillaModels(Map<EntityModelLayer, TexturedModelData> modelParts) {
+    public void registerVanillaModels(Map<ModelLayerLocation, ?> modelParts) {
         synchronized (vanillaModels) {
             vanillaModels.clear();
             modelParts.forEach((layer, vanilla) -> {
-                Identifier id = Identifier.of(layer.getId().getNamespace(), String.format("mson/%s", layer.getId().getPath()));
-                ((MsonImpl.KeyHolder)vanilla).setKey(registeredModels.computeIfAbsent(id, VanillaKey::new));
+                ResourceLocation model = layer.getModel();
+                ResourceLocation id = ResourceLocation.fromNamespaceAndPath(model.getNamespace(), String.format("mson/%s", model.getPath()));
+                if (vanilla instanceof MsonImpl.KeyHolder holder) {
+                    holder.setKey(registeredModels.computeIfAbsent(id, VanillaKey::new));
+                }
                 vanillaModels.add(id);
             });
         }
@@ -86,29 +83,20 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
         }
     }
 
-    private CompletableFuture<Void> requireVanillaModels(Synchronizer sync, ResourceManager sender,
-            Profiler prepareProfiler, Profiler applyProfiler,
-            Executor prepareExecutor, Executor applyExecutor) {
-        boolean hasVanillaModels;
-        synchronized (vanillaModels) {
-            hasVanillaModels = !vanillaModels.isEmpty();
-        }
-        if (!hasVanillaModels) {
-            return MinecraftClient.getInstance().getEntityModelLoader()
-                    .reload(sync, sender, prepareProfiler, applyProfiler, prepareExecutor, applyExecutor);
-        }
+    private CompletableFuture<Void> requireVanillaModels() {
         return CompletableFuture.completedFuture(null);
     }
 
     @Override
-    public CompletableFuture<Void> reload(Synchronizer sync, ResourceManager sender,
-            Profiler prepareProfiler, Profiler applyProfiler,
+    public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager sender,
+            ProfilerFiller prepareProfiler, ProfilerFiller applyProfiler,
             Executor prepareExecutor, Executor applyExecutor) {
-        ModelFoundry loadingFoundry = new ModelFoundry(this).setWorker(LoadWorker.async(prepareExecutor, prepareProfiler));
+        // TODO: restore profiler-aware async worker once LoadWorker is ported to ProfilerFiller.
+        ModelFoundry loadingFoundry = new ModelFoundry(this).setWorker(LoadWorker.sync());
 
-        return requireVanillaModels(sync, sender, prepareProfiler, applyProfiler, prepareExecutor, applyExecutor)
+        return requireVanillaModels()
                 .thenComposeAsync(v -> loadingFoundry.load(), prepareExecutor)
-                .thenCompose(sync::whenPrepared)
+                .thenCompose(barrier::wait)
                 .thenRunAsync(() -> {
                     foundry.set(loadingFoundry.setWorker(LoadWorker.sync()));
                     renderers.initialize();
@@ -121,18 +109,13 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
     }
 
     @Override
-    public Identifier getFabricId() {
-        return ID;
-    }
-
-    @Override
     public PendingEntityRendererRegistry getEntityRendererRegistry() {
         return renderers;
     }
 
     @SuppressWarnings("unchecked")
     @Override
-    public <T extends Model> ModelKey<T> registerModel(Identifier id, MsonModel.Factory<T> constructor) {
+    public <T extends Model> ModelKey<T> registerModel(ResourceLocation id, MsonModel.Factory<T> constructor) {
         Objects.requireNonNull(id, "Id must not be null");
         Objects.requireNonNull(constructor, "Implementation class must not be null");
         checkNamespace(id.getNamespace());
@@ -154,7 +137,7 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
 
     @SuppressWarnings("unchecked")
     @Override
-    public <Data, T extends ModelFormat<Data>> T registerModelFormatHandler(Identifier id, T format) {
+    public <Data, T extends ModelFormat<Data>> T registerModelFormatHandler(ResourceLocation id, T format) {
         Objects.requireNonNull(id, "Id must not be null");
         Objects.requireNonNull(format, "Format must not be null");
         Objects.requireNonNull(format.getFileExtension(), "Format must have a valid, non-null, non-empty file extension");
@@ -171,7 +154,7 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
 
     @SuppressWarnings("unchecked")
     @Override
-    public <Data> Optional<ModelFormat<Data>> getFormatHandler(Identifier id) {
+    public <Data> Optional<ModelFormat<Data>> getFormatHandler(ResourceLocation id) {
         return Optional.ofNullable((ModelFormat<Data>)formatHandlers.get(id));
     }
 
@@ -180,7 +163,7 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
     }
 
     private final class VanillaKey<T extends Model> extends Key<T> {
-        VanillaKey(Identifier id) {
+        VanillaKey(ResourceLocation id) {
             super(id, null);
         }
 
@@ -193,7 +176,7 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
     private class Key<T extends Model> extends AbstractModelKeyImpl<T> {
         private final MsonModel.Factory<T> constr;
 
-        public Key(Identifier id, MsonModel.Factory<T> constr) {
+        public Key(ResourceLocation id, MsonModel.Factory<T> constr) {
             this.id = id;
             this.constr = constr;
         }
@@ -206,9 +189,8 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
 
         @Override
         public Optional<ModelPart> createTree() {
-            return getModelData().map(context -> {
-                return context.createContext(null, null, context.getLocals().bake()).toTree();
-            });
+            // Temporary bridge cast while ModelContext#toTree is still using old mapped ModelPart.
+            return getModelData().map(context -> (ModelPart)(Object)context.createContext(null, null, context.getLocals().bake()).toTree());
         }
 
         @Override
@@ -218,14 +200,10 @@ public class MsonImpl implements Mson, IdentifiableResourceReloadListener {
             return getModelData().map(context -> {
                 ModelContext ctx = context.createContext(null, null, context.getLocals().bake());
 
-                ModelPart root = ctx.toTree();
+                // Temporary bridge cast while ModelContext#toTree is still using old mapped ModelPart.
+                ModelPart root = (ModelPart)(Object)ctx.toTree();
                 V t = factory.create(root);
 
-                if (t instanceof SkeletonisedModel) {
-                    ((SkeletonisedModel)t).setSkeleton(context.getSkeleton()
-                            .map(s -> PartSkeleton.of(root, s))
-                            .orElseGet(() -> PartSkeleton.of(root)));
-                }
                 if (t instanceof MsonModel) {
                     if (ctx instanceof RootContext) {
                         ((RootContext)ctx).setModel(t);

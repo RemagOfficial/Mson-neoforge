@@ -1,8 +1,8 @@
 package com.minelittlepony.mson.impl.model.bbmodel;
 
-import net.minecraft.resource.Resource;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.GsonHelper;
 
 import com.google.common.base.Charsets;
 import com.google.common.base.Preconditions;
@@ -34,7 +34,7 @@ public class BBModelFormat implements ModelFormat<JsonElement> {
     public static final ModelFormat<JsonElement> INSTANCE = new BBModelFormat();
     private static final Gson GSON = new Gson();
 
-    private final Map<Identifier, ModelComponent.Factory<?, JsonElement>> componentTypes = new HashMap<>();
+    private final Map<ResourceLocation, ModelComponent.Factory<?, JsonElement>> componentTypes = new HashMap<>();
 
     private final Set<String> acceptableModelFormats = Set.of("modded_entity", "java_block");
 
@@ -54,19 +54,17 @@ public class BBModelFormat implements ModelFormat<JsonElement> {
     }
 
     @Override
-    public Optional<FileContent<JsonElement>> loadModel(Identifier modelId, ModelLoader loader) {
-        Identifier file = modelId.withPath(p -> p + "." + getFileExtension());
-        return loader.getResourceManager().getResource(file).flatMap(resource -> {
-            return loadModel(modelId, file, resource, true, loader);
-        });
+    public Optional<FileContent<JsonElement>> loadModel(ResourceLocation modelId, ModelLoader loader) {
+        ResourceLocation file = modelId.withPath(p -> p + "." + getFileExtension());
+        return loader.getResourceManager().getResource(file).flatMap(resource -> loadModel(modelId, file, resource, true, loader));
     }
 
     @Override
-    public Optional<FileContent<JsonElement>> loadModel(Identifier modelId, Identifier file, Resource resource, boolean failHard, ModelLoader loader) {
-        try (var reader = new InputStreamReader(resource.getInputStream(), Charsets.UTF_8)) {
+    public Optional<FileContent<JsonElement>> loadModel(ResourceLocation modelId, ResourceLocation file, Resource resource, boolean failHard, ModelLoader loader) {
+        try (var reader = new InputStreamReader(resource.open(), Charsets.UTF_8)) {
             JsonObject json = GSON.fromJson(reader, JsonObject.class);
-            JsonObject meta = JsonHelper.getObject(json, "meta", new JsonObject());
-            String modelFormat = JsonHelper.getString(meta, "model_format", "").toLowerCase(Locale.ROOT);
+            JsonObject meta = GsonHelper.getAsJsonObject(json, "meta", new JsonObject());
+            String modelFormat = GsonHelper.getAsString(meta, "model_format", "").toLowerCase(Locale.ROOT);
 
             if (!acceptableModelFormats.contains(modelFormat)) {
                 return Optional.empty();
@@ -78,7 +76,7 @@ public class BBModelFormat implements ModelFormat<JsonElement> {
     }
 
     @Override
-    public void registerComponentType(Identifier id, ModelComponent.Factory<?, JsonElement> constructor) {
+    public void registerComponentType(ResourceLocation id, ModelComponent.Factory<?, JsonElement> constructor) {
         Objects.requireNonNull(id, "Id must not be null");
         Objects.requireNonNull(constructor, "Constructor must not be null");
         MsonImpl.checkNamespace(id.getNamespace());
@@ -89,18 +87,18 @@ public class BBModelFormat implements ModelFormat<JsonElement> {
 
     @SuppressWarnings("unchecked")
     @Override
-    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement data, Identifier defaultAs, FileContent<JsonElement> context) {
+    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement data, ResourceLocation defaultAs, FileContent<JsonElement> context) {
 
         if (!data.isJsonObject()) {
             return Optional.empty();
         }
 
         JsonObject json = data.getAsJsonObject();
-        Identifier id = Identifier.of(json.get("type").getAsString());
+        ResourceLocation id = ResourceLocation.parse(json.get("type").getAsString());
         final String fname = Strings.nullToEmpty(name).trim();
 
         if (id.getNamespace().equalsIgnoreCase("minecraft")) {
-            id = Identifier.of("blockbench", id.getPath());
+            id = ResourceLocation.fromNamespaceAndPath("blockbench", id.getPath());
         }
 
         return Optional.ofNullable(componentTypes.get(id)).map(c -> (ModelComponent<T>)c.load(context, fname, json));

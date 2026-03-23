@@ -1,9 +1,8 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.client.realms.util.JsonUtils;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.client.model.geom.ModelPart.Cube;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.common.collect.Streams;
 import com.google.gson.JsonArray;
@@ -29,9 +28,9 @@ import java.util.List;
  * @author Sollace
  * @apiNote Experimental. This feature may disappear in the future.
  */
-public class JsonQuads implements ModelComponent<Cuboid>, QuadsBuilder {
+public class JsonQuads implements ModelComponent<Cube>, QuadsBuilder {
 
-    public static final Identifier ID = MsonImpl.id("quads");
+    public static final ResourceLocation ID = MsonImpl.id("quads");
 
     private final List<JsonQuad> quads;
 
@@ -57,7 +56,7 @@ public class JsonQuads implements ModelComponent<Cuboid>, QuadsBuilder {
     }
 
     @Override
-    public Cuboid export(ModelContext context) {
+    public Cube export(ModelContext context) {
         return new BoxBuilder(context)
                 .tex(new Texture(texU, texV, 0, 0))
                 .quads(this)
@@ -77,7 +76,7 @@ public class JsonQuads implements ModelComponent<Cuboid>, QuadsBuilder {
     }
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return ID;
     }
 
@@ -85,10 +84,10 @@ public class JsonQuads implements ModelComponent<Cuboid>, QuadsBuilder {
         static JsonQuad fromJson(FileContent<JsonElement> context, List<JsonVertex> vertices, JsonElement json) {
             JsonObject o = json.getAsJsonObject();
             return new JsonQuad(
-                JsonUtils.getIntOr("x", o, 0),
-                JsonUtils.getIntOr("y", o, 0),
-                JsonUtils.getIntOr("w", o, 0),
-                JsonUtils.getIntOr("h", o, 0),
+                getIntOr(o, "x", 0),
+                getIntOr(o, "y", 0),
+                getIntOr(o, "w", 0),
+                getIntOr(o, "h", 0),
                 Streams.stream(JsonUtil.require(o, "vertices", ID, context.getLocals().getModelId()).getAsJsonArray())
                     .map(JsonElement::getAsInt)
                     .map(vertices::get)
@@ -116,13 +115,21 @@ public class JsonQuads implements ModelComponent<Cuboid>, QuadsBuilder {
                 JsonUtil.getFloatOr("x", o, 0),
                 JsonUtil.getFloatOr("y", o, 0),
                 JsonUtil.getFloatOr("z", o, 0),
-                JsonUtils.getIntOr("u", o, 0),
-                JsonUtils.getIntOr("v", o, 0)
+                getIntOr(o, "u", 0),
+                getIntOr(o, "v", 0)
             );
         }
 
         Vert build(BoxBuilder builder) {
             return builder.vert(x, y, z, u, v);
         }
+    }
+
+    private static int getIntOr(JsonObject json, String key, int def) {
+        JsonElement el = json.get(key);
+        if (el != null && el.isJsonPrimitive() && !el.isJsonNull()) {
+            return el.getAsInt();
+        }
+        return def;
     }
 }

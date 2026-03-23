@@ -1,10 +1,9 @@
 package com.minelittlepony.mson.api.model;
 
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableSet;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -23,6 +22,17 @@ public enum Face {
 
     private final Axis axis;
     private final Direction lighting;
+
+    private static final Vec3[] SCALE_CORNERS = new Vec3[] {
+            Vec3.ZERO,
+            new Vec3(0, 0, 1),
+            new Vec3(0, 1, 0),
+            new Vec3(0, 1, 1),
+            new Vec3(1, 0, 0),
+            new Vec3(1, 0, 1),
+            new Vec3(1, 1, 0),
+            new Vec3(1, 1, 1)
+    };
 
     public static final Set<Face> VALUES = ImmutableSet.copyOf(values());
     private static final Map<String, Face> REGISTRY = new HashMap<>();
@@ -60,7 +70,7 @@ public enum Face {
      *
      * @return True if the vertex is within the plane's bounds.
      */
-    public boolean isInside(float[] position, float[] dimensions, Vec3d vertex) {
+    public boolean isInside(float[] position, float[] dimensions, Vec3 vertex) {
         float x = position[0];
         float y = position[1];
         float z = position[2];
@@ -91,25 +101,25 @@ public enum Face {
      */
     public Stream<Corner> getVertices(float[] position, float[] dimensions, Axis axis, float dilate) {
 
-        Vec3d min = new Vec3d(position[0], position[1], position[2]);
-        Vec3d max = new Vec3d(
+        Vec3 min = new Vec3(position[0], position[1], position[2]);
+        Vec3 max = new Vec3(
                 getAxis().getWidth().getFloat(dimensions),
                 getAxis().getHeight().getFloat(dimensions),
                 getAxis().getDepth().getFloat(dimensions)
         );
 
-        Vec3d str = dilate == 0 ? Vec3d.ZERO : new Vec3d(
+        Vec3 str = dilate == 0 ? Vec3.ZERO : new Vec3(
                 (axis == Axis.X ? dilate : 0),
                 (axis == Axis.Y ? dilate : 0),
                 (axis == Axis.Z ? dilate : 0)
         );
-        Vec3d stretchedMin = dilate == 0 ? min : min.subtract(str);
-        Vec3d stretchedMax = dilate == 0 ? max : max.add(str.multiply(2));
+        Vec3 stretchedMin = dilate == 0 ? min : min.subtract(str);
+        Vec3 stretchedMax = dilate == 0 ? max : max.add(str.scale(2));
 
-        return Arrays.stream(Corner.CORNERS).map(corner -> {
-            Vec3d cornerVec = min.add(max.multiply(corner));
-            Vec3d stretched = dilate == 0 ? cornerVec : stretchedMin.add(stretchedMax.multiply(corner));
-            return new Corner(cornerVec, stretched);
+        return Arrays.stream(SCALE_CORNERS).map(scale -> {
+            Vec3 cornerVec = min.add(max.multiply(scale));
+            Vec3 stretched = dilate == 0 ? cornerVec : stretchedMin.add(stretchedMax.multiply(scale));
+            return Corner.of(cornerVec, stretched);
         }).distinct();
     }
 

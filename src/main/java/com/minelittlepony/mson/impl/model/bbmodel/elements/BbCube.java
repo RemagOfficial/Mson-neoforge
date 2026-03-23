@@ -1,9 +1,9 @@
 package com.minelittlepony.mson.impl.model.bbmodel.elements;
 
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.model.geom.ModelPart.Cube;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.util.Mth;
 
 import org.joml.Quaternionf;
 
@@ -54,8 +54,8 @@ import java.util.stream.Collectors;
  *   "uuid": "b38e15fc-748d-c7fa-fa9d-2ac7b265d63e"
  * }
  */
-public class BbCube implements ModelComponent<Cuboid>, QuadsBuilder {
-    public static final Identifier ID = Identifier.of("blockbench", "cube");
+public class BbCube implements ModelComponent<Cube>, QuadsBuilder {
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("blockbench", "cube");
 
     private final boolean boxUv;
 
@@ -74,7 +74,7 @@ public class BbCube implements ModelComponent<Cuboid>, QuadsBuilder {
     }
 
     public BbCube(FileContent<JsonElement> context, String name, JsonObject json) {
-        boxUv = JsonHelper.getBoolean(json, "box_uv", true);
+        boxUv = GsonHelper.getAsBoolean(json, "box_uv", true);
         JsonUtil.acceptFloats(json, "from", from);
         JsonUtil.acceptFloats(json, "to", to);
         JsonUtil.acceptFloats(json, "origin", origin);
@@ -84,18 +84,18 @@ public class BbCube implements ModelComponent<Cuboid>, QuadsBuilder {
 
         uuid = JsonUtil.accept(json, "uuid").map(JsonElement::getAsString).map(UUID::fromString);
 
-        JsonObject faces = JsonHelper.getObject(json, "faces", new JsonObject());
+        JsonObject faces = GsonHelper.getAsJsonObject(json, "faces", new JsonObject());
         this.faces = Face.VALUES.stream()
                 .filter(face -> face != Face.NONE)
                 .collect(Collectors.toMap(Function.identity(), face -> {
-                    return new CubeFace(face, JsonHelper.getObject(faces, face.name().toLowerCase(Locale.ROOT)));
+                    return new CubeFace(face, GsonHelper.getAsJsonObject(faces, face.name().toLowerCase(Locale.ROOT)));
                 }, (a, b) -> b, () -> new EnumMap<>(Face.class)));
 
         texture = new Texture((int)uvOffset[0], (int)uvOffset[1], 0, 0);
     }
 
     @Override
-    public Cuboid export(ModelContext context) {
+    public Cube export(ModelContext context) {
         return createBuilder(context).build();
     }
 
@@ -155,7 +155,7 @@ public class BbCube implements ModelComponent<Cuboid>, QuadsBuilder {
     }
 
     @Override
-    public Identifier getId() {
+    public ResourceLocation getId() {
         return ID;
     }
 
@@ -163,7 +163,7 @@ public class BbCube implements ModelComponent<Cuboid>, QuadsBuilder {
         CubeFace(Face face, JsonObject json) {
             this(face, new float[4],
                     json.get("texture").getAsInt(),
-                    json.get("rotation").getAsFloat() * MathHelper.RADIANS_PER_DEGREE
+                    json.get("rotation").getAsFloat() * Mth.DEG_TO_RAD
                 );
             JsonUtil.acceptFloats(json, "uv", uv());
         }

@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.api;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.resources.ResourceLocation;
 
 import com.minelittlepony.mson.api.parser.FileContent;
 
@@ -15,7 +15,7 @@ public interface ModelKey<T> {
     /**
      * Gets the unique id used to register this model key.
      */
-    Identifier getId();
+    ResourceLocation getId();
 
     /**
      * Creates a new model instance using the constructor referenced when registering this key.

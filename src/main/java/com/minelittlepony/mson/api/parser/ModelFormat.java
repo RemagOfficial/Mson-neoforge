@@ -1,10 +1,10 @@
 package com.minelittlepony.mson.api.parser;
 
-import net.minecraft.resource.Resource;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.minelittlepony.mson.api.export.ModelSerializer;
 import com.minelittlepony.mson.impl.MsonImpl;
+import net.minecraft.server.packs.resources.Resource;
 
 import java.util.Optional;
 
@@ -16,17 +16,17 @@ import java.util.Optional;
  * @param <Data> The type of data that this format consumes (typically json).
  */
 public interface ModelFormat<Data> {
-    Identifier MSON_V2 = MsonImpl.id("json");
+    ResourceLocation MSON_V2 = MsonImpl.id("json");
 
     /**
      * Mson *.json files
      */
-    Identifier MSON = MSON_V2;
+    ResourceLocation MSON = MSON_V2;
 
     /**
      * BlockBench *.bbmodel files
      */
-    Identifier BBMODEL = Identifier.of("blockbench", "bbmodel");
+    ResourceLocation BBMODEL = ResourceLocation.fromNamespaceAndPath("blockbench", "bbmodel");
 
     /**
      * The file extension that this format is capable of parsing.
@@ -43,11 +43,11 @@ public interface ModelFormat<Data> {
     /**
      * Loads a model for the requested model id using the provided asset loader.
      *
-     * @param id The identifier of the model to load.
+     * @param id The ResourceLocation of the model to load.
      * @param loader  A model loader
      * @return The new FileContent instance if parsing succeeded, otherwise an empty optional.
      */
-    Optional<FileContent<Data>> loadModel(Identifier id, ModelLoader loader);
+    Optional<FileContent<Data>> loadModel(ResourceLocation id, ModelLoader loader);
 
     /**
      * Loads a model from a provided filepath and resource.
@@ -55,11 +55,11 @@ public interface ModelFormat<Data> {
      *
      * @param id The identifer of the model to load.
      * @param file The direct filepath of the model to load
-     * @param source A resource corresponding to the requested file
+     * @param "source" A resource corresponding to the requested file
      * @param loader  A model loader
      * @return The new FileContent instance if parsing succeeded, otherwise an empty optional.
      */
-    Optional<FileContent<Data>> loadModel(Identifier id, Identifier file, Resource resource, boolean failHard, ModelLoader loader);
+    Optional<FileContent<Data>> loadModel(ResourceLocation id, ResourceLocation file, Resource resource, boolean failHard, ModelLoader loader);
 
     /**
      * Registers a custom component to load data for this format.
@@ -67,22 +67,22 @@ public interface ModelFormat<Data> {
      * The constructor function will be called with a FileContent and a data fragment to parse into a ModelComponent instance.
      * Use this to extend Mson's handling, or if you need more refined control over your model's data structure once parsed.
      *
-     * @param id            Identifier for the component type.
+     * @param id            ResourceLocation for the component type.
      * @param constructor   The component constructor.
      */
-    default void registerComponentType(Identifier id, ModelComponent.Factory<?, Data> constructor) {
+    default void registerComponentType(ResourceLocation id, ModelComponent.Factory<?, Data> constructor) {
         throw new UnsupportedOperationException();
     }
 
     /**
      * Loads a component from a provided data fragment.
      */
-    default <T> Optional<ModelComponent<T>> loadComponent(Data data, Identifier defaultAs, FileContent<Data> context) {
+    default <T> Optional<ModelComponent<T>> loadComponent(Data data, ResourceLocation defaultAs, FileContent<Data> context) {
         return loadComponent("", data, defaultAs, context);
     }
 
     /**
      * Loads a component from a provided data fragment.
      */
-    <T> Optional<ModelComponent<T>> loadComponent(String name, Data data, Identifier defaultAs, FileContent<Data> context);
+    <T> Optional<ModelComponent<T>> loadComponent(String name, Data data, ResourceLocation defaultAs, FileContent<Data> context);
 }

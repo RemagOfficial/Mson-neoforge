@@ -1,8 +1,8 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.ModelPart.Cube;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -28,7 +28,7 @@ import java.util.stream.Stream;
  * @author Sollace
  */
 public class JsonCompound extends AbstractJsonParent {
-    public static final Identifier ID = MsonImpl.id("compound");
+    public static final ResourceLocation ID = MsonImpl.id("compound");
 
     /**
      * The child components of this part.
@@ -39,7 +39,7 @@ public class JsonCompound extends AbstractJsonParent {
 
     /**
      * The cubes that form the visible structure of this part.
-     * Can be any component that produces a Cuboid.
+     * Can be any component that produces a Cube.
      * The default type for cubes is mson:box.
      *
      * @see JsonBox#ID
@@ -79,7 +79,7 @@ public class JsonCompound extends AbstractJsonParent {
                builder.addChild(c.getKey(), part);
             });
         });
-        cubes.forEach(c -> c.tryExport(context, Cuboid.class).ifPresent(builder::addCube));
+        cubes.forEach(c -> c.tryExport(context, Cube.class).ifPresent(builder::addCube));
     }
 
     @Override

@@ -1,10 +1,9 @@
 package com.minelittlepony.mson.api;
 
 import net.minecraft.client.model.Model;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonElement;
-import com.minelittlepony.mson.api.json.JsonComponent;
 import com.minelittlepony.mson.api.parser.ModelFormat;
 import com.minelittlepony.mson.impl.MsonImpl;
 
@@ -33,27 +32,11 @@ public interface Mson {
      * Attempting to do so earlier may cause that model and any files it indirectly references
      * to be loaded synchronously which may cause delays during early game startup.
      *
-     * @param id             The model identifier.
-     * @param implementation The class to instantiate.
+     * @param id             The model ResourceLocation.
+     * @param constructor The class to instantiate.
      * @return A key to create instances of the registered model type.
      */
-    <T extends Model> ModelKey<T> registerModel(Identifier id, MsonModel.Factory<T> constructor);
-
-    /**
-     * Registers a custom component to load model json.
-     *
-     * The constructor function will be called with a JsonContext and JsonObject to parse into a JsonComponent.
-     * Use this to extend Mson's json handling, or if you need more refined control over your model's json data.
-     *
-     * @param id            Identifier for the component type.
-     * @param constructor   The component constructor.
-     *
-     * @deprecated Call Mson.getInstance().getDefaultFormatHandler().registerComponentType(id, constructor) instead.
-     */
-    @Deprecated(forRemoval = true)
-    default void registerComponentType(Identifier id, JsonComponent.Factory<?> constructor) {
-        getDefaultFormatHandler().registerComponentType(id, constructor);
-    }
+    <T extends Model> ModelKey<T> registerModel(ResourceLocation id, MsonModel.Factory<T> constructor);
 
     /**
      * Gets the format handler responsible for loading MSON json models.
@@ -66,7 +49,7 @@ public interface Mson {
      *
      * @return The supplied format handler.
      */
-    <Data, T extends ModelFormat<Data>> T registerModelFormatHandler(Identifier id, T format);
+    <Data, T extends ModelFormat<Data>> T registerModelFormatHandler(ResourceLocation id, T format);
 
     /**
      * Gets a format handler registered with a particular id.
@@ -76,7 +59,7 @@ public interface Mson {
      * @see {@link ModelFormat#MSON}
      * @see {@link ModelFormat#BBMODEL}
      */
-    <Data> Optional<ModelFormat<Data>> getFormatHandler(Identifier id);
+    <Data> Optional<ModelFormat<Data>> getFormatHandler(ResourceLocation id);
 
     /**
      * Gets the registry for adding entity renderers to the game.

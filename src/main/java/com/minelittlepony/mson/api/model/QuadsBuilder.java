@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.api.model;
 
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -16,9 +16,9 @@ import java.util.function.Function;
  * A builder for creating box quads.
  */
 public interface QuadsBuilder {
-    static Identifier CONE = MsonImpl.id("cone");
-    static Identifier PLANE = MsonImpl.id("plane");
-    static Identifier CUBE = MsonImpl.id("cube");
+    static ResourceLocation CONE = MsonImpl.id("cone");
+    static ResourceLocation PLANE = MsonImpl.id("plane");
+    static ResourceLocation CUBE = MsonImpl.id("cube");
 
     static int[][] FACE_VERTEX_OFFSETS = new int[][] {
         {}, //Face.NONE
@@ -162,7 +162,7 @@ public interface QuadsBuilder {
      */
     void build(BoxParameters params, BoxBuilder ctx, QuadBuffer buffer);
 
-    Identifier getId();
+    ResourceLocation getId();
 
     default Set<Direction> getFaces(BoxBuilder ctx) {
         return Set.of();
@@ -172,7 +172,7 @@ public interface QuadsBuilder {
         return ctx.parameters;
     }
 
-    static QuadsBuilder of(Identifier id,
+    static QuadsBuilder of(ResourceLocation id,
             QuadGenerator constructor,
             Function<BoxBuilder, BoxParameters> parameters,
             Function<BoxBuilder, Set<Direction>> faces) {
@@ -183,7 +183,7 @@ public interface QuadsBuilder {
             }
 
             @Override
-            public Identifier getId() {
+            public ResourceLocation getId() {
                 return id;
             }
 
@@ -199,7 +199,7 @@ public interface QuadsBuilder {
         };
     }
 
-    static QuadsBuilder of(Identifier id, QuadGenerator constructor) {
+    static QuadsBuilder of(ResourceLocation id, QuadGenerator constructor) {
         return of(id, constructor, ctx -> ctx.parameters, ctx -> BoxBuilder.ALL_DIRECTIONS);
     }
 

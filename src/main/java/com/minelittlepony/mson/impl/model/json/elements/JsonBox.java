@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart.Cube;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -24,8 +24,8 @@ import java.util.Optional;
  *
  * @author Sollace
  */
-public class JsonBox implements ModelComponent<Cuboid> {
-    public static final Identifier ID = MsonImpl.id("box");
+public class JsonBox implements ModelComponent<Cube> {
+    public static final ResourceLocation ID = MsonImpl.id("box");
 
     /**
      * The 3D coordinate of where the box should begin.
@@ -68,7 +68,7 @@ public class JsonBox implements ModelComponent<Cuboid> {
     }
 
     @Override
-    public Cuboid export(ModelContext context) {
+    public Cube export(ModelContext context) {
         return new BoxBuilder(context)
             .tex(texture.complete(context))
             .pos(from.complete(context))

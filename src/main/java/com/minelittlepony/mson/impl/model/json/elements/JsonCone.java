@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart.Cube;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -21,7 +21,7 @@ import com.minelittlepony.mson.api.model.QuadsBuilder;
  * @author Sollace
  */
 public class JsonCone extends JsonBox {
-    public static final Identifier ID = MsonImpl.id("cone");
+    public static final ResourceLocation ID = MsonImpl.id("cone");
 
     /**
      * The amount by which the box must taper.
@@ -39,7 +39,7 @@ public class JsonCone extends JsonBox {
     }
 
     @Override
-    public Cuboid export(ModelContext context) {
+    public Cube export(ModelContext context) {
         return new BoxBuilder(context)
             .tex(texture.complete(context))
             .pos(from.complete(context))

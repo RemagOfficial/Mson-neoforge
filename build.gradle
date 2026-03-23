@@ -1,15 +1,20 @@
-buildscript {
-    dependencies {
-        classpath 'com.github.dexman545:Outlet:1.3.10'
-    }
-}
 plugins {
-    id 'fabric-loom' version '1.6-SNAPSHOT'
+    id 'java-library'
     id 'maven-publish'
-    id 'com.modrinth.minotaur' version '2.+'
-    id 'org.ajoberstar.reckon' version '0.13.0'
+    id 'net.neoforged.moddev' version '2.0.140'
+    id 'idea'
 }
-apply plugin: 'dex.plugins.outlet'
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = "${project.mod_version}-${project.minecraft_version}"
+group = project.mod_group_id
+
+base {
+    archivesName = project.mod_id
+}
 
 java {
     toolchain {
@@ -18,131 +23,116 @@ java {
     withSourcesJar()
 }
 
-outlet.allowSnapshotsForProject = false
-outlet.mcVersionRange = project.minecraft_version_range
+sourceSets.main.resources {
+    // Keep generated data resources available once datagen is added.
+    srcDir('src/generated/resources')
 
-group = project.group
-description = project.displayname
-archivesBaseName = project.name
-
-loom {
-    mixin.defaultRefmapName = 'mson.mixin.refmap.json'
-    accessWidenerPath = file('src/main/resources/mson.aw')
-}
-
-reckon {
-    scopeFromProp()
-    stageFromProp('beta', 'rc', 'final')
-}
-
-sourceSets {
-    test {
-       java {
-           // gradle and/or loom pls
-           exclude '*'
-       }
-   }
+    // Exclude local development assets from packaged outputs.
+    exclude('**/*.bbmodel')
+    exclude('**/.cache/**')
 }
 
 repositories {
-    maven { name 'modmenu'; url 'https://maven.terraformersmc.com/releases' }
+    mavenCentral()
+    maven {
+        url 'https://cursemaven.com'
+    }
+}
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+
+    mods {
+        "${project.mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modApi "net.fabricmc:fabric-loader:${project.loader_version}"
-
-    modApi fabricApi.module("fabric-api-base", project.fabric_version)
-    modApi fabricApi.module("fabric-lifecycle-events-v1", project.fabric_version)
-    modApi fabricApi.module("fabric-resource-loader-v0", project.fabric_version)
-
-    // modmenu
-    modCompileOnly fabricApi.module("fabric-key-binding-api-v1", project.fabric_version)
-    modCompileOnly fabricApi.module("fabric-screen-api-v1", project.fabric_version)
-    modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+    // Add NeoForge mod dependencies here as you port modules over.
 }
 
 processResources {
-    inputs.property "version", project.version.toString()
+    def replaceProperties = [
+            version                : project.version,
+            minecraft_version      : project.minecraft_version,
+            minecraft_version_range: project.minecraft_version_range,
+            neo_version            : project.neo_version,
+            loader_version_range   : project.loader_version_range,
+            mod_id                 : project.mod_id,
+            mod_name               : project.mod_name,
+            mod_license            : project.mod_license,
+            mod_version            : project.mod_version,
+            mod_authors            : project.mod_authors,
+            mod_description        : project.mod_description
+    ]
+    inputs.properties(replaceProperties)
 
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version.toString(),
-                "minecraftVersion": project.minecraft_version_range,
-                "loaderVersion": ">=${project.loader_version}",
-                "fabricVersion": ">=${project.fabric_version}"
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties
     }
 
     from 'LICENSE'
 }
 
-tasks.withType(JavaCompile) {
-    options.encoding = "UTF-8"
-}
-tasks.modrinth {
-    onlyIf {
-      def stage = version.version.stage.value
-      stage == null || stage.name != 'beta'
-    }
-}
-
-modrinth {
-    token = System.env.MODRINTH_KEY
-    projectId = project.modrinth_project_id
-    //featured = true
-    versionNumber = version.toString()
-    versionName = archivesBaseName + '-' + version
-    changelog = "[Changelog](https://github.com/MineLittlePony/Mson/releases/tag/${version.toString()})"
-    loaders = ['fabric', 'quilt']
-    uploadFile = remapJar
-    outlet.mcVersions().each{ver ->
-      gameVersions.add ver
-    }
-    dependencies {
-       required.project 'P7dR8mSH'
-    }
-}
-
 publishing {
     publications {
-        maven(MavenPublication) {
+        create('mavenJava', MavenPublication) {
             from components.java
-
-            pom {
-                name = "Mson"
-                description = "Jsonify your Minecraft Models"
-                url = "https://minelittlepony-mod.com"
-                licenses {
-                    license {
-                        name = "MIT Public License"
-                        url = "https://tlo.mit.edu/learn-about-intellectual-property/software-and-open-source-licensing"
-
-                    }
-                }
-                developers {
-                    developer {
-                        id = "sollace"
-                    }
-                }
-                scm {
-                    connection = 'scm:git:git://github.com/MineLittlePony/Mson.git'
-                    developerConnection = 'scm:git:ssh://github.com/MineLittlePony/Mson.git'
-                    url = 'https://github.com/MineLittlePony/Mson'
-                }
-            }
         }
     }
-
     repositories {
         maven {
-            name = "MineLittlePony"
-            // https://github.com/ajoberstar/reckon/blob/f4a4608f996b39b3ca6eafe4804c5b38435457c4/reckon-gradle/src/main/java/org/ajoberstar/reckon/gradle/ReckonPlugin.java#L82
-            def stage = version.version.stage.value
-            url = "s3://repo.minelittlepony-mod.com/maven/${stage != null && stage.name == 'beta' ? 'snapshot' : 'release'}"
-            credentials(AwsCredentials) {
-                accessKey = System.env.ACCESS_KEY
-                secretKey = System.env.SECRET_KEY
-            }
+            url "file://${project.projectDir}/repo"
         }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
     }
 }

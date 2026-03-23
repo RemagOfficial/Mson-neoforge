@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +32,7 @@ import java.util.concurrent.CompletableFuture;
  * @author Sollace
  */
 public class JsonSlot<T> implements ModelComponent<T> {
-    public static final Identifier ID = MsonImpl.id("slot");
+    public static final ResourceLocation ID = MsonImpl.id("slot");
 
     /**
      * The object type produced by this slot.
@@ -60,7 +60,7 @@ public class JsonSlot<T> implements ModelComponent<T> {
      */
     private final String name;
 
-    private final Identifier id;
+    private final ResourceLocation id;
 
     public JsonSlot(FileContent<JsonElement> context, String name, JsonElement json) {
         this(context, name, json.getAsJsonObject());
@@ -71,7 +71,8 @@ public class JsonSlot<T> implements ModelComponent<T> {
         data = context.resolve(json.get("data"));
         this.name = name.isEmpty() ? JsonUtil.require(json, "name", ID, context.getLocals().getModelId()).getAsString() : name;
         texture = JsonUtil.accept(json, "texture").map(JsonTexture::of);
-        id = Identifier.of("dynamic", context.getLocals().getModelId().getPath() + "/" + this.name);
+        String ownerPath = String.valueOf(context.getLocals().getModelId()).replace(':', '/');
+        id = ResourceLocation.fromNamespaceAndPath("dynamic", ownerPath + "/" + this.name);
         locals = LocalBlock.of(JsonUtil.accept(json, "locals"));
 
         context.addNamedComponent(this.name, this);
@@ -83,7 +84,7 @@ public class JsonSlot<T> implements ModelComponent<T> {
             return Optional.empty();
         }
         Optional<K> value = tryExport(context, type);
-        if (!implementation.isPresent()) {
+        if (implementation.isEmpty()) {
             return Optional.empty();
         }
         return value;

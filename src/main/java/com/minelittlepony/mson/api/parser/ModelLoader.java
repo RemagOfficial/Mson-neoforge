@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.api.parser;
 
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -22,5 +22,5 @@ public interface ModelLoader {
      * If a model file corresponding to the requested format exists, this loaded will load and return that one
      * first, otherwise will parse and return the first matching resource using the format matching its own.
      */
-    CompletableFuture<FileContent<?>> loadModel(Identifier modelId, @Nullable ModelFormat<?> preferredFormat);
+    CompletableFuture<FileContent<?>> loadModel(ResourceLocation modelId, @Nullable ModelFormat<?> preferredFormat);
 }

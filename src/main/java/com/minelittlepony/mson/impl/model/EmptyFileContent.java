@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model;
 
 import net.minecraft.client.model.Model;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.minelittlepony.mson.api.Incomplete;
 import com.minelittlepony.mson.api.ModelContext;
@@ -20,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
 
 public final class EmptyFileContent implements FileContent<Object>, FileContentLocalsImpl {
 
-    public static FileContent<?> INSTANCE = new EmptyFileContent();
+    public static final FileContent<?> INSTANCE = new EmptyFileContent();
 
     private EmptyFileContent() {}
 
@@ -35,7 +35,7 @@ public final class EmptyFileContent implements FileContent<Object>, FileContentL
     }
 
     @Override
-    public Identifier getModelId() {
+    public ResourceLocation getModelId() {
         return EmptyModelContext.ID;
     }
 
@@ -59,7 +59,7 @@ public final class EmptyFileContent implements FileContent<Object>, FileContentL
     }
 
     @Override
-    public <T> Optional<ModelComponent<T>> loadComponent(String name, Object data, Identifier defaultAs) {
+    public <T> Optional<ModelComponent<T>> loadComponent(String name, Object data, ResourceLocation defaultAs) {
         return Optional.empty();
     }
 

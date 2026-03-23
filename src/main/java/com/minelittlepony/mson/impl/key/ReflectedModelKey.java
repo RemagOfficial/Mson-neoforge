@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.key;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.util.Util;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.Util;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -35,8 +35,8 @@ public record ReflectedModelKey<T> (
 
         var supplier = MethodHandles.createInstanceSupplier(type);
         var key = new ReflectedModelKey<>(
-                MethodHandles.createInstanceFactory(type, ModelContext.class).or(() -> supplier.map(c -> ctx -> c.get())),
-                MethodHandles.createInstanceFactory(type, ModelPart.class).or(() -> supplier.map(c -> tree -> c.get())),
+                MethodHandles.createInstanceFactory(type, ModelContext.class).or(() -> supplier.map(c -> (ModelContext ctx) -> c.get())),
+                MethodHandles.createInstanceFactory(type, ModelPart.class).or(() -> supplier.map(c -> (ModelPart tree) -> c.get())),
                 type
         );
         if (key.contextFactory().isEmpty() && key.partFactory().isEmpty()) {
@@ -64,7 +64,7 @@ public record ReflectedModelKey<T> (
     public T createInstance(ModelContext context) {
         return contextFactory.map(factory -> factory.apply(context))
                 .orElseGet(() -> {
-            return partFactory.map(factory -> initInstance(factory.apply(context.toTree()), context))
+            return partFactory.map(factory -> initInstance(factory.apply((ModelPart)(Object)context.toTree()), context))
                     .orElseThrow(() -> new JsonParseException("The generated lamba cannot be used with a model context"));
         });
     }

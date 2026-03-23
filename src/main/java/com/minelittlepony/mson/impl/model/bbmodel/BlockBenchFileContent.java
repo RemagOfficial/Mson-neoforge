@@ -1,8 +1,8 @@
 package com.minelittlepony.mson.impl.model.bbmodel;
 
 import net.minecraft.client.model.Model;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
 
 import com.google.common.base.Strings;
 import com.google.gson.JsonElement;
@@ -76,7 +76,7 @@ class BlockBenchFileContent implements JsonContext {
 
     private final FileContent.Locals locals;
 
-    public BlockBenchFileContent(String formatVariant, ModelFormat<JsonElement> format, Identifier id, JsonObject json) {
+    public BlockBenchFileContent(String formatVariant, ModelFormat<JsonElement> format, ResourceLocation id, JsonObject json) {
         this.format = format;
         this.locals = new RootVariables(id, json);
 
@@ -134,7 +134,7 @@ class BlockBenchFileContent implements JsonContext {
     }
 
     @Override
-    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement json, Identifier defaultAs) {
+    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement json, ResourceLocation defaultAs) {
         if (!json.isJsonObject()) {
             try {
                 @SuppressWarnings("unchecked")
@@ -165,11 +165,11 @@ class BlockBenchFileContent implements JsonContext {
     }
 
     public static class RootVariables implements FileContentLocalsImpl {
-        private final Identifier id;
+        private final ResourceLocation id;
         private final CompletableFuture<Texture> texture;
         private final CompletableFuture<float[]> dilate = CompletableFuture.completedFuture(new float[] {1,1,1});
 
-        RootVariables(Identifier id, JsonObject json) {
+        RootVariables(ResourceLocation id, JsonObject json) {
             this.id = id;
             texture = CompletableFuture.completedFuture(JsonUtil.accept(json, "resolution")
                     .map(JsonElement::getAsJsonObject)
@@ -177,14 +177,14 @@ class BlockBenchFileContent implements JsonContext {
                 return new Texture(
                         0,
                         0,
-                        JsonHelper.getInt(resolution, "width", 64),
-                        JsonHelper.getInt(resolution, "height", 64)
+                        GsonHelper.getAsInt(resolution, "width", 64),
+                        GsonHelper.getAsInt(resolution, "height", 64)
                 );
             }).orElse(Texture.EMPTY));
         }
 
         @Override
-        public Identifier getModelId() {
+        public ResourceLocation getModelId() {
             return id;
         }
 

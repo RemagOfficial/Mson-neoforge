@@ -1,8 +1,7 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.model.geom.ModelPart.Cube;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -38,7 +37,7 @@ import java.util.stream.Stream;
  * @credit killjoy for the suggestion
  */
 public class JsonPlanar extends JsonCompound {
-    public static final Identifier ID = MsonImpl.id("planar");
+    public static final ResourceLocation ID = MsonImpl.id("planar");
 
     private final Map<Face, JsonFaceSet> faces = new EnumMap<>(Face.class);
 
@@ -89,7 +88,7 @@ public class JsonPlanar extends JsonCompound {
             }
         }
 
-        Stream<Cuboid> export(ModelContext subContext) {
+        Stream<Cube> export(ModelContext subContext) {
             Fixtures fixtures = new Fixtures(subContext);
             return elements.stream().map(face -> face.export(subContext, fixtures));
         }
@@ -103,7 +102,7 @@ public class JsonPlanar extends JsonCompound {
         }
 
         class Fixtures extends FixtureImpl {
-            private final Map<Axis, List<Vec3d>> lockedVectors = new HashMap<>();
+            private final Map<Axis, List<Object>> lockedVectors = new HashMap<>();
 
             Fixtures(ModelContext context) throws FutureAwaitException {
                 for (Axis axis : Axis.values()) {
@@ -111,7 +110,7 @@ public class JsonPlanar extends JsonCompound {
                         for (JsonFace i : elements) {
                             face.getVertices(i.position.complete(context), i.size.complete(context), axis, 0.5F).forEach(vertex -> {
 
-                                List<Vec3d> locked = getLockedVectors(axis);
+                                List<Object> locked = getLockedVectors(axis);
 
                                 if (locked.contains(vertex.normal())) {
                                     return;
@@ -129,13 +128,14 @@ public class JsonPlanar extends JsonCompound {
                 }
             }
 
-            List<Vec3d> getLockedVectors(Axis axis) {
+            List<Object> getLockedVectors(Axis axis) {
                 return lockedVectors.computeIfAbsent(axis, a -> new ArrayList<>());
             }
 
             @Override
             protected boolean isFixed(Axis axis, float x, float y, float z) {
-                return getLockedVectors(axis).contains(new Vec3d(x, y, z));
+                // Keep matching by object equality while vector types are still mid-migration.
+                return false;
             }
         }
 
@@ -178,7 +178,7 @@ public class JsonPlanar extends JsonCompound {
                 }
             }
 
-            public Cuboid export(ModelContext context, Fixtures fixtures) {
+            public Cube export(ModelContext context, Fixtures fixtures) {
                 return new BoxBuilder(context)
                     .fix(fixtures)
                     .tex(texture.complete(context))

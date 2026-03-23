@@ -1,17 +1,12 @@
 package com.minelittlepony.mson.impl.mixin;
 
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.render.block.entity.BlockEntityRenderDispatcher;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.render.entity.model.EntityModelLoader;
-import net.minecraft.client.render.item.ItemRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,43 +20,57 @@ import com.minelittlepony.mson.impl.MsonImpl;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Supplier;
+import java.lang.reflect.Field;
 
 @Mixin(BlockEntityRenderDispatcher.class)
 abstract class MixinBlockEntityRenderDispatcher implements EntityRendererRegistry {
     @Shadow
     private Map<BlockEntityType<?>, BlockEntityRenderer<?>> renderers;
-    @Shadow
-    private @Final TextRenderer textRenderer;
-    @Shadow
-    private @Final EntityModelLoader entityModelLoader;
-    @Shadow
-    private @Final Supplier<BlockRenderManager> blockRenderManager;
-    @Shadow
-    private @Final Supplier<ItemRenderer> itemRenderer;
-    @Shadow
-    private @Final Supplier<EntityRenderDispatcher> entityRenderDispatcher;
+    private BlockEntityRendererProvider.Context context;
 
-    @Inject(method = "reload(Lnet/minecraft/resource/ResourceManager;)V", at = @At("RETURN"))
-    private void onInit(CallbackInfo info) {
+    @Inject(method = "onResourceManagerReload(Lnet/minecraft/server/packs/resources/ResourceManager;)V", at = @At("RETURN"))
+    private void onInit(ResourceManager manager, CallbackInfo info) {
         MsonImpl.INSTANCE.getEntityRendererRegistry().block.publish(this);
     }
 
     @Override
-    public <P extends BlockEntity, R extends BlockEntityRenderer<?>> void registerBlockRenderer(BlockEntityType<P> type, Function<BlockEntityRendererFactory.Context, R> constructor) {
+    public <P extends BlockEntity, R extends BlockEntityRenderer<?>> void registerBlockRenderer(BlockEntityType<P> type, Function<BlockEntityRendererProvider.Context, R> constructor) {
         try {
-            BlockEntityRendererFactory.Context context = new BlockEntityRendererFactory.Context((BlockEntityRenderDispatcher)(Object)this,
-                    blockRenderManager.get(),
-                    itemRenderer.get(),
-                    entityRenderDispatcher.get(),
-                    entityModelLoader, textRenderer);
             if (renderers instanceof ImmutableMap) {
                 renderers = new HashMap<>(renderers);
             }
-            renderers.put(type, constructor.apply(context));
+            BlockEntityRenderer<?> renderer = constructor.apply(getContext());
+            renderers.put(type, renderer);
         } catch (Exception e) {
-            MsonImpl.LOGGER.error("Error whilst updating entity renderer " + BlockEntityType.getId(type) + ": " + e.getMessage());
+            MsonImpl.LOGGER.error("Error whilst updating entity renderer " + BlockEntityType.getKey(type) + ": " + e.getMessage(), e);
         }
+    }
+
+    private BlockEntityRendererProvider.Context getContext() {
+        if (context != null) {
+            return context;
+        }
+
+        Class<?> type = this.getClass();
+        while (type != null) {
+            for (Field field : type.getDeclaredFields()) {
+                if (BlockEntityRendererProvider.Context.class.isAssignableFrom(field.getType())) {
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(this);
+                        if (value instanceof BlockEntityRendererProvider.Context found) {
+                            context = found;
+                            return found;
+                        }
+                    } catch (IllegalAccessException ignored) {
+                        // Continue searching other fields/classes.
+                    }
+                }
+            }
+            type = type.getSuperclass();
+        }
+
+        throw new IllegalStateException("Unable to locate BlockEntityRendererProvider.Context in BlockEntityRenderDispatcher");
     }
 
 }

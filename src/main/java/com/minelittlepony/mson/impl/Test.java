@@ -1,14 +1,12 @@
 package com.minelittlepony.mson.impl;
 
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.neoforged.fml.loading.FMLPaths;
 
-import com.google.common.base.Predicates;
 import com.google.gson.JsonParseException;
 import com.minelittlepony.mson.api.ModelKey;
 import com.minelittlepony.mson.api.ModelView;
@@ -27,24 +25,25 @@ import java.util.List;
 import java.util.function.Function;
 
 final class Test {
+    @SuppressWarnings({"unchecked", "rawtypes"})
     static void init() {
-        var ID = Identifier.of("mson_test", "planar_cube");
+        var ID = MsonImpl.id("planar_cube");
         var RAYMAN = playerRendererFactor(Mson.getInstance().registerModel(ID, MsonPlayer::new));
-        //var PLANE = playerRendererFactor(Mson.getInstance().registerModel(new Identifier("mson_test", "plane"), MsonPlayer::new));
+        //var PLANE = playerRendererFactor(Mson.getInstance().registerModel(MsonImpl.id("plane"), MsonPlayer::new));
 
-        Mson.getInstance().getEntityRendererRegistry().registerPlayerRenderer(ID, Predicates.alwaysTrue(), RAYMAN);
+        Mson.getInstance().getEntityRendererRegistry().registerPlayerRenderer(ID, p -> true, (Function)RAYMAN);
     }
 
     static void exportVanillaModels(ModelLoader modelLoader) {
         try (var serializer = new VanillaModelSerializer(modelLoader)) {
-            serializer.exportAll(FabricLoader.getInstance().getGameDir().resolve("debug_model_export").resolve("vanilla").normalize());
+            serializer.exportAll(FMLPaths.GAMEDIR.get().resolve("debug_model_export").resolve("vanilla").normalize());
         } catch (Exception e) {
             throw new AssertionError(e);
         }
     }
 
     static void exportBbModels(Iterable<? extends AbstractModelKeyImpl<?>> keys) {
-        Path basePath = FabricLoader.getInstance().getGameDir().resolve("debug_model_export").resolve("bbmodels");
+        Path basePath = FMLPaths.GAMEDIR.get().resolve("debug_model_export").resolve("bbmodels");
         List<Exception> exceptions = new ArrayList<>();
         BBModelFormat.INSTANCE.createSerializer().ifPresent(serializer -> {
             try (serializer) {
@@ -52,7 +51,7 @@ final class Test {
                     key.getModelData().ifPresent(content -> {
                         try {
                             serializer.writeToFile(
-                                    basePath.resolve(key.getId().getNamespace()).resolve(key.getId().getPath() + ".bbmodel").normalize(),
+                                    basePath.resolve(key.getId().toString().replace(':', '/')).resolve("model.bbmodel").normalize(),
                                     content
                             );
                         } catch (IOException e) {
@@ -72,9 +71,10 @@ final class Test {
         });
     }
 
-    static Function<EntityRendererFactory.Context, PlayerEntityRenderer> playerRendererFactor(ModelKey<? extends PlayerEntityModel<AbstractClientPlayerEntity>> key) {
-        return r -> new PlayerEntityRenderer(r, false) {{
-            this.model = key.createModel();
+    @SuppressWarnings("unchecked")
+    static Function<EntityRendererProvider.Context, PlayerRenderer> playerRendererFactor(ModelKey<?> key) {
+        return r -> new PlayerRenderer(r, false) {{
+            this.model = (PlayerModel<AbstractClientPlayer>)key.createModel();
         }};
     }
 

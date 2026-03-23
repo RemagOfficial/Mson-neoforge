@@ -1,8 +1,8 @@
 package com.minelittlepony.mson.api.export;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.model.TexturedModelData;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -15,12 +15,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
 
-public class VanillaModelSerializer extends ModelSerializer<TexturedModelData> {
+public class VanillaModelSerializer extends ModelSerializer<LayerDefinition> {
 
     @Nullable
     private final ModelLoader modelLoader;
 
-    public VanillaModelSerializer(ModelLoader modelLoader) {
+    public VanillaModelSerializer(@Nullable ModelLoader modelLoader) {
         this.modelLoader = modelLoader;
     }
 
@@ -29,17 +29,17 @@ public class VanillaModelSerializer extends ModelSerializer<TexturedModelData> {
     }
 
     public void exportAll(Path root) {
-        ((ModelList)MinecraftClient.getInstance().getEntityModelLoader()).getModelParts().forEach((id, model) -> {
+        ((ModelList)Minecraft.getInstance().getEntityModels()).getModelParts().forEach((id, model) -> {
             try {
-                Path path = root.resolve(id.getId().getNamespace()).resolve(id.getId().getPath() + ".json");
+                Path path = root.resolve(id.getModel().getNamespace()).resolve(id.getModel().getPath() + ".json");
                 writeToFile(path, model);
 
                 if (modelLoader != null) {
-                    ((MsonModelFormat)MsonModelFormat.INSTANCE).loadModel(id.getId(), path, modelLoader).ifPresent(content -> {
+                    ((MsonModelFormat)MsonModelFormat.INSTANCE).loadModel(id.getModel(), path, modelLoader).ifPresent(content -> {
                         BBModelFormat.INSTANCE.createSerializer().ifPresent(serializer -> {
                             try (serializer) {
                                 serializer.writeToFile(
-                                        root.resolve(id.getId().getNamespace()).resolve(id.getId().getPath() + ".bbmodel").normalize(),
+                                        root.resolve(id.getModel().getNamespace()).resolve(id.getModel().getPath() + ".bbmodel").normalize(),
                                         content
                                 );
                             } catch (Exception ex) {
@@ -55,15 +55,16 @@ public class VanillaModelSerializer extends ModelSerializer<TexturedModelData> {
     }
 
     @Override
-    public JsonElement writeToJsonElement(TexturedModelData content) {
-        return JsonBuffer.INSTANCE.write(content);
+    public JsonElement writeToJsonElement(LayerDefinition content) {
+        // LayerDefinition does not yet have a dedicated JsonBuffer overload in this staged port.
+        return JsonBuffer.INSTANCE.write((JsonBuffer.JsonConvertable)(Object)content);
     }
 
     public interface ModelList {
-        Map<EntityModelLayer, TexturedModelData> getModelParts();
+        Map<ModelLayerLocation, LayerDefinition> getModelParts();
     }
 
     @Override
-    public void close() throws Exception {
+    public void close() {
     }
 }

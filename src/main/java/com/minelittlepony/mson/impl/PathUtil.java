@@ -1,16 +1,16 @@
 package com.minelittlepony.mson.impl;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.common.io.Files;
 
 public interface PathUtil {
 
-    static String getExtension(Identifier id) {
+    static String getExtension(ResourceLocation id) {
         return Files.getFileExtension(id.getPath());
     }
 
-    static String removeExtension(Identifier id) {
+    static String removeExtension(ResourceLocation id) {
         return removeExtension(id.getPath());
     }
 

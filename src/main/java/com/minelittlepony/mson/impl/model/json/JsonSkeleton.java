@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json;
 
 import org.jetbrains.annotations.Nullable;
-import org.spongepowered.include.com.google.common.base.Preconditions;
+import com.google.common.base.Preconditions;
 
 import com.google.gson.JsonObject;
 import com.minelittlepony.mson.api.model.traversal.Traversable;

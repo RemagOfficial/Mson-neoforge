@@ -1,8 +1,7 @@
 package com.minelittlepony.mson.api.model;
 
-import net.minecraft.client.model.ModelPart;
-
 import com.minelittlepony.mson.impl.fast.FastModelPart;
+import net.minecraft.client.model.geom.ModelPart;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,7 +17,7 @@ public class PartBuilder {
 
     public boolean[] mirror = new boolean[3];
 
-    final List<ModelPart.Cuboid> cubes = new ArrayList<>();
+    final List<ModelPart.Cube> cubes = new ArrayList<>();
     final Map<String, ModelPart> children = new HashMap<>();
 
     public boolean hidden;
@@ -28,7 +27,7 @@ public class PartBuilder {
         return this;
     }
 
-    public PartBuilder addCube(ModelPart.Cuboid cube) {
+    public PartBuilder addCube(ModelPart.Cube cube) {
         cubes.add(cube);
         return this;
     }
@@ -65,7 +64,7 @@ public class PartBuilder {
     }
 
     public ModelPart build() {
-        return new FastModelPart(cubes, children, rotate, pivot, hidden);
+        return new FastModelPart(cubes, children, rotate, pivot, hidden).unwrap();
     }
 
 }

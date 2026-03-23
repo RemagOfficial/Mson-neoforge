@@ -1,6 +1,6 @@
 package com.minelittlepony.mson.api.parser.locals;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -78,7 +78,7 @@ public class Local implements Incomplete<Float> {
         );
     }
 
-    public static Incomplete<float[]> array(JsonObject json, String member, int len, Identifier modelId) {
+    public static Incomplete<float[]> array(JsonObject json, String member, int len, ResourceLocation modelId) {
         return toFloats(JsonUtil.accept(json, member).map(js -> {
                 Incomplete<Float>[] output = zeros(len);
 
@@ -98,7 +98,7 @@ public class Local implements Incomplete<Float> {
             }).orElseGet(() -> zeros(len)));
     }
 
-    public static Incomplete<Float> ref(JsonObject json, String member, Identifier modelId) {
+    public static Incomplete<Float> ref(JsonObject json, String member, ResourceLocation modelId) {
         JsonElement js = JsonUtil.require(json, member, "Locals", modelId);
 
         if (!js.isJsonPrimitive()) {

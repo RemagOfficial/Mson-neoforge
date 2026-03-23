@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json;
 
-import net.minecraft.resource.Resource;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
 
 import org.jetbrains.annotations.VisibleForTesting;
 
@@ -32,7 +32,7 @@ public class MsonModelFormat implements ModelFormat<JsonElement> {
     public static final ModelFormat<JsonElement> INSTANCE = new MsonModelFormat();
     private static final Gson GSON = new Gson();
 
-    private final Map<Identifier, ModelComponent.Factory<?, JsonElement>> componentTypes = new HashMap<>();
+    private final Map<ResourceLocation, ModelComponent.Factory<?, JsonElement>> componentTypes = new HashMap<>();
 
     private MsonModelFormat() {
         componentTypes.put(JsonCompound.ID, JsonCompound::new);
@@ -51,16 +51,14 @@ public class MsonModelFormat implements ModelFormat<JsonElement> {
     }
 
     @Override
-    public Optional<FileContent<JsonElement>> loadModel(Identifier modelId, ModelLoader loader) {
-        Identifier file = modelId.withPath(p -> "models/" + p + "." + getFileExtension());
-        return loader.getResourceManager().getResource(file).flatMap(resource -> {
-            return loadModel(modelId, file, resource, true, loader);
-        });
+    public Optional<FileContent<JsonElement>> loadModel(ResourceLocation modelId, ModelLoader loader) {
+        ResourceLocation file = modelId.withPath(p -> "models/" + p + "." + getFileExtension());
+        return loader.getResourceManager().getResource(file).flatMap(resource -> loadModel(modelId, file, resource, true, loader));
     }
 
     @Override
-    public Optional<FileContent<JsonElement>> loadModel(Identifier modelId, Identifier file, Resource resource, boolean failHard, ModelLoader loader) {
-        try (var reader = new InputStreamReader(resource.getInputStream(), Charsets.UTF_8)) {
+    public Optional<FileContent<JsonElement>> loadModel(ResourceLocation modelId, ResourceLocation file, Resource resource, boolean failHard, ModelLoader loader) {
+        try (var reader = new InputStreamReader(resource.open(), Charsets.UTF_8)) {
             return Optional.of(new JsonFileContent(loader, this, modelId, GSON.fromJson(reader, JsonObject.class)));
         } catch (Exception e) {
             MsonImpl.LOGGER.fatal("Exception whilst loading model file {}", modelId, e);
@@ -69,7 +67,7 @@ public class MsonModelFormat implements ModelFormat<JsonElement> {
     }
 
     @VisibleForTesting
-    public Optional<FileContent<JsonElement>> loadModel(Identifier modelId, Path file, ModelLoader loader) {
+    public Optional<FileContent<JsonElement>> loadModel(ResourceLocation modelId, Path file, ModelLoader loader) {
         try (var reader = new InputStreamReader(Files.newInputStream(file), Charsets.UTF_8)) {
             return Optional.of(new JsonFileContent(loader, this, modelId, GSON.fromJson(reader, JsonObject.class)));
         } catch (Exception e) {
@@ -79,7 +77,7 @@ public class MsonModelFormat implements ModelFormat<JsonElement> {
     }
 
     @Override
-    public void registerComponentType(Identifier id, ModelComponent.Factory<?, JsonElement> constructor) {
+    public void registerComponentType(ResourceLocation id, ModelComponent.Factory<?, JsonElement> constructor) {
         Objects.requireNonNull(id, "Id must not be null");
         Objects.requireNonNull(constructor, "Constructor must not be null");
         MsonImpl.checkNamespace(id.getNamespace());
@@ -90,7 +88,7 @@ public class MsonModelFormat implements ModelFormat<JsonElement> {
 
     @Override
     @SuppressWarnings("unchecked")
-    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement json, Identifier defaultAs, FileContent<JsonElement> context) {
+    public <T> Optional<ModelComponent<T>> loadComponent(String name, JsonElement json, ResourceLocation defaultAs, FileContent<JsonElement> context) {
         if (json.isJsonObject()) {
             JsonObject o = json.getAsJsonObject();
             final String fname = Strings.nullToEmpty(name).trim();
@@ -101,7 +99,7 @@ public class MsonModelFormat implements ModelFormat<JsonElement> {
 
             return Optional.ofNullable(componentTypes.get(JsonUtil.accept(o, "type")
                         .map(JsonElement::getAsString)
-                        .map(Identifier::of)
+                        .map(ResourceLocation::parse)
                         .orElse(defaultAs))
                     )
                     .map(c -> (ModelComponent<T>)c.load(context, fname, json));

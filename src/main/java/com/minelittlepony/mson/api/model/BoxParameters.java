@@ -1,8 +1,7 @@
 package com.minelittlepony.mson.api.model;
 
-import net.minecraft.client.model.ModelPart.Cuboid;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Direction.Axis;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.core.Direction;
 
 import java.util.Set;
 
@@ -36,8 +35,8 @@ public class BoxParameters {
         return mirror[0] || mirror[1] || mirror[2];
     }
 
-    public Cuboid build(PartBuilder parent, Set<Direction> enabledSides) {
-        return new Cuboid(
+    public ModelPart.Cube build(PartBuilder parent, Set<Direction> enabledSides) {
+        return new ModelPart.Cube(
                 uv.u(), uv.v(),
                 position[0], position[1], position[2],
                 size[0], size[1], size[2],
@@ -60,6 +59,6 @@ public class BoxParameters {
     }
 
     public float getBoxFrameVOffset(Direction direction) {
-        return direction.getAxis() == Axis.Y ? 0 : size[2];
+        return direction.getAxis() == Direction.Axis.Y ? 0 : size[2];
     }
 }

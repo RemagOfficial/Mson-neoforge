@@ -1,8 +1,8 @@
 package com.minelittlepony.mson.impl.model.bbmodel;
 
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -110,7 +110,7 @@ class BBModelWriter extends ModelSerializer<FileContent<?>> implements ModelFile
         return this;
     }
 
-    private void generateStandardCube(Identifier type, BoxBuilder box) {
+    private void generateStandardCube(ResourceLocation type, BoxBuilder box) {
         PartStack.Part part = stack.part();
 
         Map<Direction, List<JsonConvertable>> faces = new EnumMap<>(Direction.class);
@@ -197,7 +197,7 @@ class BBModelWriter extends ModelSerializer<FileContent<?>> implements ModelFile
         return false;
     }
 
-    private void generateMesh(Identifier type, BoxBuilder box) {
+    private void generateMesh(ResourceLocation type, BoxBuilder box) {
         PartStack.Part part = stack.part();
         float[] pivot = part.pivot();
 
@@ -219,7 +219,7 @@ class BBModelWriter extends ModelSerializer<FileContent<?>> implements ModelFile
             List<Direction> directions = quads.stream().map(BoxBuilder.Quad::direction)
                     .distinct().toList();
 
-            elementJson.addProperty("name", part.isRedundant() ? part.name() : (directions.size() == 1 ? directions.get(0).asString() + "_" : "") + type.getPath());
+            elementJson.addProperty("name", part.isRedundant() ? part.name() : (directions.size() == 1 ? directions.get(0).getSerializedName() + "_" : "") + type.getPath());
             elementJson.addProperty("type", "mesh");
             elementJson.addProperty("uuid", id.toString());
             elementJson.addProperty("rescale", false);
@@ -387,9 +387,9 @@ class BBModelWriter extends ModelSerializer<FileContent<?>> implements ModelFile
                 ));
                 float[] rotate = rotate();
                 elementJson.add("rotation", buffer.of(
-                       -rotate[0] / MathHelper.RADIANS_PER_DEGREE,
-                        rotate[1] / MathHelper.RADIANS_PER_DEGREE,
-                       -rotate[2] / MathHelper.RADIANS_PER_DEGREE
+                       -rotate[0] / Mth.DEG_TO_RAD,
+                        rotate[1] / Mth.DEG_TO_RAD,
+                       -rotate[2] / Mth.DEG_TO_RAD
                 ));
             }
 

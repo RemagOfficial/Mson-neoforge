@@ -1,17 +1,16 @@
 package com.minelittlepony.mson.impl;
 
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.block.entity.BlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.EntityRendererFactory.Context;
-import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import com.google.common.base.Preconditions;
 import com.minelittlepony.mson.api.EntityRendererRegistry;
@@ -25,32 +24,36 @@ import java.util.function.Predicate;
 
 public final class PendingEntityRendererRegistry implements EntityRendererRegistry {
     public final PendingRegistrations<
-                    Identifier,
-                    Map.Entry<Predicate<AbstractClientPlayerEntity>, Function<EntityRendererFactory.Context, ? extends PlayerEntityRenderer>>
-                > player = new PendingRegistrations<>(MsonImpl.id("renderers/player"), (registry, key, entry) -> {
+                    ResourceLocation,
+                    Map.Entry<Predicate<AbstractClientPlayer>, Function<EntityRendererProvider.Context, ? extends PlayerRenderer>>
+                > player = new PendingRegistrations<>(ResourceLocation.fromNamespaceAndPath("mson", "renderers/player"), (registry, key, entry) -> {
                     registry.registerPlayerRenderer(key, entry.getKey(), entry.getValue());
                 });
     public final PendingRegistrations<
                     EntityType<?>,
-                    Function<EntityRendererFactory.Context, ? extends EntityRenderer<?>>
-                > entity = new PendingRegistrations<>(MsonImpl.id("renderers/entity"), EntityRendererRegistry::registerEntityRenderer);
+                    Function<EntityRendererProvider.Context, ? extends EntityRenderer<?>>
+                > entity = new PendingRegistrations<>(ResourceLocation.fromNamespaceAndPath("mson", "renderers/entity"), (registry, key, entry) -> {
+                    registry.registerEntityRenderer(key, entry);
+                });
     public final PendingRegistrations<
                     BlockEntityType<?>,
-                    Function<BlockEntityRendererFactory.Context, ? extends BlockEntityRenderer<?>>
-                > block = new PendingRegistrations<>(MsonImpl.id("renderers/block"), EntityRendererRegistry::registerBlockRenderer);
+                    Function<BlockEntityRendererProvider.Context, ? extends BlockEntityRenderer<?>>
+                > block = new PendingRegistrations<>(ResourceLocation.fromNamespaceAndPath("mson", "renderers/block"), (registry, key, entry) -> {
+                    registry.registerBlockRenderer(key, entry);
+                });
 
     @Override
-    public <T extends PlayerEntityRenderer> void registerPlayerRenderer(Identifier skinType, Predicate<AbstractClientPlayerEntity> playerPredicate, Function<Context, T> constructor) {
+    public <T extends PlayerRenderer> void registerPlayerRenderer(ResourceLocation skinType, Predicate<AbstractClientPlayer> playerPredicate, Function<EntityRendererProvider.Context, T> constructor) {
         player.register(skinType, Map.entry(playerPredicate, constructor));
     }
 
     @Override
-    public <T extends Entity, R extends EntityRenderer<?>> void registerEntityRenderer(EntityType<T> type, Function<EntityRendererFactory.Context, R> constructor) {
+    public <T extends Entity, R extends EntityRenderer<?>> void registerEntityRenderer(EntityType<T> type, Function<EntityRendererProvider.Context, R> constructor) {
         entity.register(type, constructor);
     }
 
     @Override
-    public <P extends BlockEntity, R extends BlockEntityRenderer<?>> void registerBlockRenderer(BlockEntityType<P> type, Function<BlockEntityRendererFactory.Context, R> constructor) {
+    public <P extends BlockEntity, R extends BlockEntityRenderer<?>> void registerBlockRenderer(BlockEntityType<P> type, Function<BlockEntityRendererProvider.Context, R> constructor) {
         block.register(type, constructor);
     }
 
@@ -70,9 +73,9 @@ public final class PendingEntityRendererRegistry implements EntityRendererRegist
         @Nullable
         private EntityRendererRegistry runtimeRegistry;
 
-        private final Identifier registryId;
+        private final ResourceLocation registryId;
 
-        public PendingRegistrations(Identifier registryId, Registerable<Key, Entry> registerable) {
+        public PendingRegistrations(ResourceLocation registryId, Registerable<Key, Entry> registerable) {
             this.registryId = registryId;
             this.registerable = registerable;
         }

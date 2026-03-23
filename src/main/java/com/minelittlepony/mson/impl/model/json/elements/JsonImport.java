@@ -1,7 +1,7 @@
 package com.minelittlepony.mson.impl.model.json.elements;
 
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.resources.ResourceLocation;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -27,7 +27,7 @@ import java.util.concurrent.CompletableFuture;
  * @author Sollace
  */
 public class JsonImport implements ModelComponent<ModelPart> {
-    public static final Identifier ID = MsonImpl.id("import");
+    public static final ResourceLocation ID = MsonImpl.id("import");
 
     private final CompletableFuture<FileContent<?>> file;
 

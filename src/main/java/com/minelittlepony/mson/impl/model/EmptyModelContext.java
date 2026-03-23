@@ -1,8 +1,8 @@
 package com.minelittlepony.mson.impl.model;
 
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -21,7 +21,7 @@ import java.util.function.Function;
 final class EmptyModelContext implements ModelContextImpl, ModelContext.Locals {
 
     static ModelContextImpl INSTANCE = new EmptyModelContext();
-    static Identifier ID = MsonImpl.id("null");
+    static ResourceLocation ID = MsonImpl.id("null");
 
     private EmptyModelContext() {}
 
@@ -70,7 +70,7 @@ final class EmptyModelContext implements ModelContextImpl, ModelContext.Locals {
     }
 
     @Override
-    public Identifier getModelId() {
+    public ResourceLocation getModelId() {
         return ID;
     }
 

@@ -1,6 +1,6 @@
 package com.minelittlepony.mson.impl;
 
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.minelittlepony.mson.api.ModelContext;
 import com.minelittlepony.mson.api.exception.FutureAwaitException;
@@ -25,7 +25,7 @@ public final class ModelLocalsImpl implements ModelContext.Locals {
     }
 
     @Override
-    public Identifier getModelId() {
+    public ResourceLocation getModelId() {
         return context.getModelId();
     }
 
@@ -50,11 +50,9 @@ public final class ModelLocalsImpl implements ModelContext.Locals {
     @Override
     public float getLocal(String name, float defaultValue) {
         try {
-            return Maps.computeIfAbsent(precalculatedValues, name, n -> {
-                return context.getLocal(n, defaultValue).thenApplyAsync(value -> {
-                    return value.complete(new StackFrame(this, n));
-                });
-            }).get();
+            return Maps.computeIfAbsent(precalculatedValues, name, n ->
+                    context.getLocal(n, defaultValue).thenApplyAsync(value -> value.complete(new StackFrame(this, n)))
+            ).get();
         } catch (InterruptedException | ExecutionException e) {
             throw new FutureAwaitException(e);
         }
@@ -71,7 +69,7 @@ public final class ModelLocalsImpl implements ModelContext.Locals {
 
     @Override
     public String toString() {
-        return "[ModelLocalsImpl id=" + context.getModelId().toString() + "]";
+        return "[ModelLocalsImpl id=" + context.getModelId() + "]";
     }
 
     private static final class StackFrame implements ModelContext.Locals {
@@ -85,7 +83,7 @@ public final class ModelLocalsImpl implements ModelContext.Locals {
         }
 
         @Override
-        public Identifier getModelId() {
+        public ResourceLocation getModelId() {
             return parent.getModelId();
         }
 
@@ -102,7 +100,7 @@ public final class ModelLocalsImpl implements ModelContext.Locals {
         @Override
         public float getLocal(String name, float defaultValue) {
             if (currentVariableRef.equalsIgnoreCase(name)) {
-                throw new RuntimeException("Cyclical reference. " + toString());
+                throw new RuntimeException("Cyclical reference. " + this);
             }
             return parent.getLocal(name, defaultValue);
         }
